@@ -18,6 +18,7 @@
     <a href="#why">Why it matters</a>
     <a href="#explore">Map</a>
     <a href="#method">How it works</a>
+    <a href="#try">Try it</a>
     <a href="#results">Results</a>
     <a href="NearWater-report.pdf">Report</a>
     <a href="https://github.com/anushka06onu/NearWater">GitHub</a>
@@ -111,28 +112,55 @@
   </ol>
 </section>
 
+<section class="try" id="try">
+  <div class="intro">
+    <h2>Run the network yourself</h2>
+    <p>These ten places come from the final test, and the network never trained on them. Choose one and press the button. The network runs on your own device, and nothing is sent anywhere.</p>
+  </div>
+  <div class="tabs" id="demo-places" role="group" aria-label="Place"></div>
+  <div class="bench">
+    <canvas id="demo" role="img" aria-label="Satellite image of the chosen place, 960 metres wide, with the water found by the network"></canvas>
+    <div class="controls">
+      <button class="button" id="demo-run" disabled>Find the water</button>
+      <p id="demo-status" aria-live="polite"></p>
+      <label for="demo-cut">Mark water when the network is at least <output id="demo-cut-value" for="demo-cut">15%</output> sure</label>
+      <input id="demo-cut" type="range" min="2" max="90" step="1" value="15">
+      <label class="tick"><input type="checkbox" id="demo-ponds"><i class="key ponds"></i>Compare with ponds in the open map</label>
+      <p class="small">A lower setting finds more ponds and makes more mistakes. Each view is 960 m wide and shows the part of the place with the most mapped ponds, including places where the network does badly.</p>
+    </div>
+  </div>
+</section>
+
 <section class="results" id="results">
   <div class="intro">
     <h2>How well it works</h2>
+    <p id="final-text"></p>
+  </div>
+  <figure class="final">
+    <h3>Final test: mapped ponds found in ten new places</h3>
+    <div id="by-place" class="bars"></div>
+  </figure>
+  <p class="legend"><span><i class="swatch us"></i>NearWater</span><span><i class="swatch them"></i>Standard water index (NDWI), allowed to flag the same amount of ground</span></p>
+  <p class="small">A pond counts as found when at least half of it is marked. The network, the places and the scoring were <a href="https://github.com/anushka06onu/NearWater/commit/b1cade5">fixed and published</a> before the test, which was run once. Each place needed at least 300 mapped ponds, so they are not a random sample of the country.</p>
+  <div class="intro second">
+    <h3>Five test areas used during development</h3>
     <p id="headline"></p>
   </div>
   <div class="charts">
     <figure>
-      <h3>Mapped ponds found, by size</h3>
+      <h4>Mapped ponds found, by size</h4>
       <div id="by-size" class="bars"></div>
     </figure>
     <figure>
-      <h3>Mapped ponds found, by area</h3>
+      <h4>Mapped ponds found, by area</h4>
       <div id="by-area" class="bars"></div>
     </figure>
   </div>
-  <p class="legend"><span><i class="swatch us"></i>NearWater</span><span><i class="swatch them"></i>Standard water index (NDWI), allowed to flag the same amount of ground</span></p>
-  <p class="small">A pond counts as found when the model marks at least half of it.</p>
   <div class="check">
     <div>
       <h3>Checked against sharper images</h3>
       <p id="check-text"></p>
-      <p class="small">An AI vision model labelled the pictures without knowing which spots were marked. No person has reviewed the labels yet, and nobody visited the places. <a href="https://github.com/anushka06onu/NearWater/tree/main/check">See the pictures and labels</a></p>
+      <p class="small">An AI vision model labelled the pictures without knowing which spots were marked. No person has reviewed the labels yet, and nobody visited the places. <a href="https://github.com/anushka06onu/NearWater/tree/main/check">See the pictures and labels</a> or <a href="review.html">label them yourself</a></p>
     </div>
     <figure>
       <h4>What the sharper images show at the marked spots</h4>
@@ -151,5 +179,6 @@
 </footer>
 <script src="data/summary.js"></script>
 <script src="app.js"></script>
+<script src="demo.js"></script>
 </body>
 </html>

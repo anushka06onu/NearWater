@@ -101,5 +101,10 @@ if __name__ == "__main__":
         trees = [r["trees"] for r in json.load(f)["areas"]]
     sizes = [s for r in trees for s in r["by_size"].values()]
     check["trees_found"] = sum(s["found"] for s in sizes) / sum(s["ponds"] for s in sizes)
+    with open("fresh_test.json") as f:
+        fresh = json.load(f)
+    final = dict(summary=fresh["summary"], places=[
+        dict(ponds=sum(s["ponds"] for s in a["network"]["by_size"].values()), right=a["network"]["spots_right"],
+             model=a["network"]["ponds_found"], simple=a["ndwi"]["ponds_found"]) for a in fresh["areas"]])
     with open("docs/data/summary.js", "w") as f:
-        f.write(f"const SUMMARY = {json.dumps(dict(areas=areas, results=results, check=check), separators=(',', ':'))};\n")
+        f.write(f"const SUMMARY = {json.dumps(dict(areas=areas, results=results, check=check, final=final), separators=(',', ':'))};\n")

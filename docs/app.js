@@ -301,6 +301,10 @@ function showResults() {
   });
   bars("by-size", count);
   bars("by-area", results.map(r => ({ name: r.area, ponds: sizes.reduce((s, z) => s + r.model.by_size[z].ponds, 0), model: r.model.ponds_found, simple: r.simple.ponds_found })));
+  const { summary, places } = SUMMARY.final, spots = places.map(p => p.right).sort((a, b) => a - b);
+  const range = m => `${Math.round(100 * summary[m].interval[0])}–${percent(summary[m].interval[1])}`;
+  bars("by-place", places.map((p, i) => ({ name: `Place ${i + 1}`, ...p })));
+  $("final-text").textContent = `In ten places it had never seen, NearWater found ${percent(summary.network.ponds_found)} of ${number(places.reduce((s, p) => s + p.ponds, 0))} mapped ponds (95% interval ${range("network")}). A standard water index found ${percent(summary.ndwi.ponds_found)}, and a common machine learning method found ${percent(summary.trees.ponds_found)}. It also marks many places that are not on the open map: depending on the place, ${percent(spots[0])} to ${percent(spots.at(-1))} of the marked spots were mapped water.`;
   const found = all("model", "found") / all("model", "ponds"), simple = all("simple", "found") / all("simple", "ponds");
   const right = results.map(r => r.model.spots_right).sort((a, b) => a - b);
   $("headline").textContent = `Across the five test areas, NearWater found ${percent(found)} of ${number(all("model", "ponds"))} mapped ponds. A standard water index found ${percent(simple)}, and a common machine learning method trained on the same data found ${percent(SUMMARY.check.trees_found)}. Depending on the area, ${percent(right[0])} to ${percent(right.at(-1))} of the places NearWater marked were water on the open map.`;

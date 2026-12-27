@@ -21,7 +21,7 @@
 
 A spot counts as water when about half of its outline lies on it. A shift of about 10 m is allowed, because the two kinds of image do not line up exactly.
 
-The labels were given by a general AI vision model, not by a person, and no person has reviewed them yet. To review them, run `python sharp_check.py sheets check/third <folder>`, look at the pages without opening `key.csv`, and write your own `answers.csv`.
+The labels were given by a general AI vision model, not by a person, and no person has reviewed them yet. To review them, open [`docs/review.html`](../docs/review.html) from a downloaded copy of this repository. It shows the pictures of `third/` without the first labels and without saying which spots were flagged. Do not open `key.csv` or `answers.csv` first. Then save your answers and run `python sharp_check.py agree check/third answers_person.csv`, which writes `agreement.json`.
 
 ## Picture credit
 
