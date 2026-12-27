@@ -1,0 +1,95 @@
+[
+ {
+  "cut": 0.15000000000000002,
+  "ponds_found": 0.43943488943488945,
+  "by_area": {
+   "Barishal": {
+    "ponds_found": 0.3911266783420899,
+    "spots_right": 0.5252707581227437
+   },
+   "Patuakhali": {
+    "ponds_found": 0.4157814871016692,
+    "spots_right": 0.14511041009463724
+   },
+   "Satkhira": {
+    "ponds_found": 0.3088785046728972,
+    "spots_right": 0.28682842287694976
+   },
+   "Banshkhali": {
+    "ponds_found": 0.43223647518126046,
+    "spots_right": 0.5214238628872775
+   },
+   "Pekua": {
+    "ponds_found": 0.7848639455782312,
+    "spots_right": 0.4751732101616628
+   }
+  },
+  "open_land_flagged": {
+   "Marsh D": 0.004799398629569307,
+   "Salt D": 0.006059406088545033,
+   "Crops D": 0.01570309663058015
+  }
+ },
+ {
+  "cut": 0.15000000000000002,
+  "ponds_found": 0.4383292383292383,
+  "by_area": {
+   "Barishal": {
+    "ponds_found": 0.38937536485697605,
+    "spots_right": 0.5188916876574308
+   },
+   "Patuakhali": {
+    "ponds_found": 0.37632776934749623,
+    "spots_right": 0.18546845124282982
+   },
+   "Satkhira": {
+    "ponds_found": 0.3341121495327103,
+    "spots_right": 0.21618428824571767
+   },
+   "Banshkhali": {
+    "ponds_found": 0.433909648633575,
+    "spots_right": 0.5424621461487821
+   },
+   "Pekua": {
+    "ponds_found": 0.7755102040816326,
+    "spots_right": 0.48606465997770343
+   }
+  },
+  "open_land_flagged": {
+   "Marsh D": 0.005350333612816386,
+   "Salt D": 0.005973483560778981,
+   "Crops D": 0.02110574126941483
+  }
+ },
+ {
+  "cut": 0.15000000000000002,
+  "ponds_found": 0.42776412776412776,
+  "by_area": {
+   "Barishal": {
+    "ponds_found": 0.3555166374781086,
+    "spots_right": 0.5495575221238939
+   },
+   "Patuakhali": {
+    "ponds_found": 0.3611532625189681,
+    "spots_right": 0.18148375229920294
+   },
+   "Satkhira": {
+    "ponds_found": 0.3280373831775701,
+    "spots_right": 0.2986526946107784
+   },
+   "Banshkhali": {
+    "ponds_found": 0.44506413831567204,
+    "spots_right": 0.44703965236284626
+   },
+   "Pekua": {
+    "ponds_found": 0.7627551020408163,
+    "spots_right": 0.460404150737302
+   }
+  },
+  "open_land_flagged": {
+   "Marsh D": 0.00518168004651626,
+   "Salt D": 0.0043857846781454185,
+   "Crops D": 0.013206956716845328
+  }
+ }
+]
