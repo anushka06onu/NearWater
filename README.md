@@ -56,12 +56,41 @@ Average precision (AP) measures how well each method separates water from land o
 
 In these five areas, 20,447 of 62,802 buildings (33%) are within 20 m of a mapped pond. Full results are in [`results.json`](results.json).
 
+## Check against sharper images
+
+The open map is incomplete, so a flagged spot that is not on it could be a real pond or a mistake. To find out more, a sample of flagged spots was compared with openly licensed images about 30 times finer (0.3 m).
+
+**How it was done**
+
+1. The saved network was run, with nothing changed, on seven new areas. Three were drawn at random between Dhaka and Cumilla, where the land is like the training areas. The other four are unfamiliar: three random places in the north and one coast covered by salt fields. A first set of pictures, from the unfamiliar areas only, was dropped before any labels were given, because its colours were wrong and it held no land like the training areas.
+2. 180 flagged spots were drawn at random. They were mixed with 57 outlines moved to unflagged ground nearby, and shuffled.
+3. Each picture was labelled as pond, other open water, wet land, not water, or unsure, without knowing whether the spot had been flagged.
+
+**Who labelled the pictures.** The labels were given by a general AI vision model that looked at every picture. They were not given by a person, no person has reviewed them yet, and nobody visited the places. Please read the numbers as a first estimate.
+
+| What the picture shows | Flagged, familiar land | Flagged, unfamiliar land | Not flagged, all areas |
+|---|---|---|---|
+| **Pond** | **35 (34%)** | **6 (8%)** | **0** |
+| River, canal or other open water | 8 (8%) | 8 (10%) | 1 (2%) |
+| Wet land, such as marsh, flooded fields and salt fields | 11 (11%) | 42 (54%) | 13 (23%) |
+| Not water | 42 (41%) | 16 (21%) | 43 (75%) |
+| Unsure | 6 (6%) | 6 (8%) | 0 |
+| Pictures | 102 | 78 | 57 |
+
+- **It finds ponds that the open map misses.** Of the 35 ponds seen on familiar land, 33 are not on the open map.
+- **About one flagged spot in three is a pond on familiar land** (95% interval 26–44%). The most common mistake is dry or planted land.
+- **It does not work on unfamiliar land.** In northern marshes and salt fields, only 8% of flagged spots are ponds (95% interval 4–16%).
+
+The sharp images are from 2022 or earlier in six areas and from March 2023 on the coast, while the satellite images are from 2025–2026. Some ponds will have been dug, filled or dried out in between.
+
+The pictures, labels and scores are in [`check/`](check), so anyone can review them.
+
 ## Limitations
 
 - **Small ponds are still hard.** A pond under 300 m² covers three satellite pixels or fewer, and most of these are missed.
-- **There are many false alarms.** In every area except Barishal, more than half of the flagged spots are not on the open map. Some may be real ponds that the map misses, but this has not been checked.
+- **There are many false alarms.** In every area except Barishal, more than half of the flagged spots are not on the open map. The check above suggests that some are real ponds the map misses, and that many are mistakes.
 - **Satkhira remains weak.** NDWI separates water from land better there. A likely reason is its large, shallow farm ponds.
-- **The areas are not random.** They were chosen because many ponds are already mapped there, so results elsewhere may be worse. Some training areas are in the same region as a test area.
+- **It should only be used on land like the training areas.** The five test areas were chosen because many ponds are already mapped there. Results in marshes and salt fields are much worse. Some training areas are in the same region as a test area.
 - **It maps distance to water, not drowning risk.** Nothing has been checked on the ground.
 
 ## Website
@@ -78,6 +107,7 @@ python run.py --download   # download the data, train and test
 python run.py --reuse      # test the saved network again
 python homes_map.py        # count buildings near ponds and draw the sample map
 python build_web_map.py    # rebuild the data for the website
+python sharp_check.py score  # score the check against sharper images
 ```
 
 | File | Purpose |
@@ -90,6 +120,8 @@ python build_web_map.py    # rebuild the data for the website
 | `run.py` | Trains and tests the network |
 | `homes_map.py` | Finds buildings near ponds and draws the sample map |
 | `build_web_map.py` | Writes the data for the website |
+| `sharp_check.py` | Prepares and scores the check against sharper images |
+| `check/` | Pictures, labels and scores of that check |
 | `docs/` | The website |
 
 ## Data and credits
@@ -99,6 +131,7 @@ python build_web_map.py    # rebuild the data for the website
 | Satellite images | [Sentinel-2 on AWS](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | Contains modified Copernicus Sentinel data 2025–2026 |
 | Pond outlines | [Overture Maps](https://overturemaps.org), from © OpenStreetMap contributors | ODbL |
 | Building outlines | Overture Maps, from OpenStreetMap, Google and Microsoft | ODbL |
+| Sharp images in `check/` | [Maxar Open Data Program](https://registry.opendata.aws/maxar-open-data), accessed on 27 December 2026. © Maxar Technologies | CC BY-NC 4.0 |
 | Website font | [Anek](https://github.com/EkType/Anek) | SIL Open Font License |
 
 ## Author
