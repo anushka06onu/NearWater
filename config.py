@@ -15,7 +15,17 @@ AREAS = {
     "Pekua": (91.95, 22.25),
 }
 
+# Extra areas used for training and for choosing settings. Never used as test areas.
+EXTRA = {
+    "Koyra": (89.30, 22.20),
+    "Chakaria": (92.00, 22.20),
+    "Noakhali": (91.10, 22.80),
+    "Companiganj": (91.20, 22.80),
+    "Cumilla": (90.95, 23.65),
+}
+ALL_AREAS = AREAS | EXTRA
+
 
 def bbox(area):
-    x, y = AREAS[area]
+    x, y = ALL_AREAS[area]
     return x, y, x + SIZE_DEG, y + SIZE_DEG
