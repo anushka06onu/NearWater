@@ -1,0 +1,109 @@
+{
+ "familiar, marked": {
+  "pictures": 102,
+  "pond": 35,
+  "open water": 8,
+  "wet land": 11,
+  "not water": 42,
+  "unsure": 6,
+  "ponds_not_on_map": 33,
+  "pond_percent": 34,
+  "pond_interval": [
+   26,
+   44
+  ]
+ },
+ "familiar, unmarked": {
+  "pictures": 34,
+  "pond": 0,
+  "open water": 1,
+  "wet land": 1,
+  "not water": 32,
+  "unsure": 0,
+  "ponds_not_on_map": 0,
+  "pond_percent": 0,
+  "pond_interval": [
+   0,
+   10
+  ]
+ },
+ "unfamiliar, marked": {
+  "pictures": 78,
+  "pond": 6,
+  "open water": 8,
+  "wet land": 42,
+  "not water": 16,
+  "unsure": 6,
+  "ponds_not_on_map": 6,
+  "pond_percent": 8,
+  "pond_interval": [
+   4,
+   16
+  ]
+ },
+ "unfamiliar, unmarked": {
+  "pictures": 23,
+  "pond": 0,
+  "open water": 0,
+  "wet land": 12,
+  "not water": 11,
+  "unsure": 0,
+  "ponds_not_on_map": 0,
+  "pond_percent": 0,
+  "pond_interval": [
+   0,
+   14
+  ]
+ },
+ "by area, marked": {
+  "Meghna A": {
+   "pond": 9,
+   "open water": 1,
+   "wet land": 0,
+   "not water": 9,
+   "unsure": 3
+  },
+  "Meghna B": {
+   "pond": 14,
+   "open water": 1,
+   "wet land": 5,
+   "not water": 19,
+   "unsure": 1
+  },
+  "Meghna C": {
+   "pond": 12,
+   "open water": 6,
+   "wet land": 6,
+   "not water": 14,
+   "unsure": 2
+  },
+  "Central": {
+   "pond": 3,
+   "open water": 2,
+   "wet land": 4,
+   "not water": 7,
+   "unsure": 4
+  },
+  "Northeast A": {
+   "pond": 2,
+   "open water": 1,
+   "wet land": 10,
+   "not water": 6,
+   "unsure": 1
+  },
+  "Northeast B": {
+   "pond": 1,
+   "open water": 1,
+   "wet land": 13,
+   "not water": 2,
+   "unsure": 1
+  },
+  "South coast": {
+   "pond": 0,
+   "open water": 4,
+   "wet land": 15,
+   "not water": 1,
+   "unsure": 0
+  }
+ }
+}
