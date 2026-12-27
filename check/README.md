@@ -1,6 +1,6 @@
 # Check against sharper images
 
-`first/` holds the check of the earlier network and `second/` the check of the current one. Each has its own random sample.
+`first/`, `second/` and `third/` hold the checks of the three versions of the network. The third is the current one. Each has its own random sample.
 
 | File | Contents |
 |---|---|
@@ -9,7 +9,7 @@
 | `key.csv` | Area, position and outline of each spot, whether NearWater flagged it, and whether the open map has water there |
 | `areas.json` | Number of flagged spots and share of ground flagged in each area |
 | `score.json` | The results, written by `python sharp_check.py score <folder>` |
-| `recheck.json` | In `first/` only: how many of its spots the current network still flags |
+| `recheck.json` | In `first/` and `second/`: how many of their spots the current network still flags |
 
 ## Rules for the labels
 
@@ -21,7 +21,7 @@
 
 A spot counts as water when about half of its outline lies on it. A shift of about 10 m is allowed, because the two kinds of image do not line up exactly.
 
-The labels were given by a general AI vision model, not by a person, and no person has reviewed them yet. To review them, run `python sharp_check.py sheets check/second <folder>`, look at the pages without opening `key.csv`, and write your own `answers.csv`.
+The labels were given by a general AI vision model, not by a person, and no person has reviewed them yet. To review them, run `python sharp_check.py sheets check/third <folder>`, look at the pages without opening `key.csv`, and write your own `answers.csv`.
 
 ## Picture credit
 
