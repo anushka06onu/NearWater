@@ -32,7 +32,9 @@ def load(area):
 
     fine = dict(out_shape=(rows * FINE, cols * FINE),
                 transform=from_origin(grid[0], grid[3], 10 / FINE, 10 / FINE))
-    pond_id = rasterize([(g, i + 1) for i, g in enumerate(ponds)], dtype="int32", **fine)
+    pond_id = np.zeros(fine["out_shape"], "int32")
+    if ponds:
+        pond_id = rasterize([(g, i + 1) for i, g in enumerate(ponds)], dtype="int32", **fine)
     share = (pond_id > 0).reshape(rows, FINE, cols, FINE).mean((1, 3))
     ignore = np.zeros((rows, cols), bool)
     if streams:  # mapped only as lines, so their true width is unknown
