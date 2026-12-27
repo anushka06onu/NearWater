@@ -12,6 +12,7 @@ from config import AREAS, CACHE
 from features import load, project
 
 NEAR_M = 20
+MIN_POND_M2, MAX_POND_M2 = 100, 20000  # leaves out puddles, rivers and very large farms
 
 
 def near_ponds(area, d):
@@ -20,7 +21,7 @@ def near_ponds(area, d):
         return project(shapely.from_wkb(raw), d["crs"])
     water, homes = read("water"), read("homes")
     size = shapely.area(water)
-    ponds = water[(size >= 100) & (size < 20000)]
+    ponds = water[(size >= MIN_POND_M2) & (size < MAX_POND_M2)]
     tree = shapely.STRtree(ponds)
     hit = tree.query(homes, predicate="dwithin", distance=NEAR_M)[0]
     near = np.zeros(len(homes), bool)
