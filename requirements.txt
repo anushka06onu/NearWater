@@ -1,0 +1,10 @@
+mgrs
+numpy
+pillow
+pyarrow
+pyproj
+rasterio
+requests
+scikit-learn
+scipy
+shapely
