@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NearWater: finding small ponds near homes in Bangladesh from free satellite images</title>
+<meta name="author" content="Fateha Hossain Anushka">
+<style>
+@font-face { font-family: "Anek"; src: url("../docs/fonts/anek-latin.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; }
+@page { size: A4; margin: 19mm 20mm 18mm; @bottom-center { content: counter(page); font: 9pt "Anek"; color: #4b6165; } }
+body { margin: 0; font: 10.3pt/1.45 "Anek", sans-serif; color: #12282b; }
+h1 { font-size: 23pt; line-height: 1.08; font-stretch: 110%; margin: 0 0 6pt; color: #0d3b42; text-wrap: balance; }
+h2 { font-size: 14pt; margin: 15pt 0 4pt; color: #0d3b42; break-after: avoid; }
+h3 { font-size: 11pt; margin: 10pt 0 2pt; break-after: avoid; }
+p, ul, ol { margin: 0 0 6pt; } ul, ol { padding-left: 15pt; } li { margin-bottom: 2.5pt; }
+.by { color: #4b6165; margin-bottom: 11pt; }
+.summary { background: #eaf1ef; padding: 9pt 12pt 5pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 9pt; font-size: 9.3pt; line-height: 1.3; font-variant-numeric: tabular-nums; break-inside: avoid; }
+caption { text-align: left; padding-bottom: 3pt; color: #12282b; font-weight: 600; }
+th { text-align: left; font-weight: 600; border-bottom: 1.2pt solid #0d3b42; padding: 3pt 5pt; vertical-align: bottom; }
+td { border-bottom: .6pt solid #c9d8d5; padding: 3pt 5pt; } th:not(:first-child), td:not(:first-child) { text-align: right; }
+.now td { font-weight: 640; }
+figure { margin: 7pt 0 9pt; break-inside: avoid; } figure img { width: 100%; display: block; }
+figcaption { font-size: 9pt; color: #4b6165; margin-top: 4pt; }
+.pair { display: grid; grid-template-columns: 78mm 1fr; gap: 7mm; align-items: center; }
+.refs { font-size: 9pt; line-height: 1.35; } a { color: #14737a; text-decoration: none; }
+</style>
+</head>
+<body>
+<h1>NearWater: finding small ponds near homes in Bangladesh from free satellite images</h1>
+<p class="by">Fateha Hossain Anushka. Technical report, 27 December 2026. Code, data list and results: <a href="https://github.com/anushka06onu/NearWater">github.com/anushka06onu/NearWater</a></p>
+
+<div class="summary">
+<p><b>Summary.</b> Many young children in Bangladesh drown in ponds close to home. NearWater maps small ponds in free Sentinel-2 images, where a family pond covers only a few pixels, and shows which buildings stand within 20 m of a mapped pond. A small U-Net, trained on an ordinary processor, finds 44% of 8,140 mapped ponds in five test areas. A standard water index finds 14% while flagging the same amount of ground, and gradient-boosted trees trained on the same data find 38%. In a blind check against 0.3 m images, 43% of flagged spots on familiar land were ponds, and nearly all of those are missing from the open map. The method is not yet reliable in marshes and salt fields, and it still misses most ponds under 300 m².</p>
+</div>
+
+<h2>1. Problem</h2>
+<p>In a large study of drowning in Bangladesh, children aged 1 to 4 had by far the highest drowning death rate, 66% of fatal and non-fatal drownings happened in ponds, and about 73% happened within 20 m of the victim's home [1]. A map of homes and small ponds could help prevention groups decide where to look first. The open map is incomplete, and drawing ponds by hand over a whole country is slow.</p>
+<p>For computer vision this is a problem of very small objects. A Sentinel-2 pixel covers 10 m by 10 m, so a 300 m² pond is about three pixels. Trees and shade hide its edges, plants change its colour, and wet fields look much like water.</p>
+
+<h2>2. Related work</h2>
+<p>Yu and others mapped fishponds in one sub-district of Bangladesh with Sentinel-2 water indices and shape rules, and reported about 79% precision and 54% recall [2]. Ferriby and others extended that method to aquaculture in several districts and reported an F1 score of 0.78 for their best classifier [3]. They describe homestead ponds as hard to identify. These scores use other areas and definitions, so they cannot be compared directly with the ones here. NearWater differs in its aim, the ponds beside homes, and in using a network that predicts on a grid finer than the images. It also measures false alarms in places unlike the training areas.</p>
+
+<h2>3. Data</h2>
+<p>All data is public and free. Each area is about 5 km by 5 km.</p>
+<ul>
+<li><b>Images.</b> Four clear Sentinel-2 dates from one dry season (November 2025 to March 2026), with six bands each. Two water indices are added per date, giving 32 input layers.</li>
+<li><b>Labels.</b> Water outlines from OpenStreetMap, through Overture Maps. Clear water that is missing from the map is left out of training, but never out of testing.</li>
+<li><b>Open land.</b> Marsh, salt field and crop field areas. Few ponds are mapped there, so only ground that ESA WorldCover [4] shows as open land, mapped salt fields, and mapped water that looks like water are used.</li>
+<li><b>Areas.</b> 25 for training (12 with many ponds, 4 with shrimp ponds, 9 of open land), 7 for choosing settings (4 with ponds, 3 of open land), 5 for testing, and 7 more for the check against sharper images.</li>
+</ul>
+
+<h2>4. Method</h2>
+<p>The network is a U-Net [5] with two downsampling steps and about 350,000 parameters. A final layer doubles the grid, so it predicts on 5 m squares from 10 m pixels. The target is the share of each square that is water, drawn from the outlines at 2 m. Training uses binary cross-entropy plus half a Dice loss, 1,400 steps of 16 random crops, and random flips and turns. One crop in four comes from open land.</p>
+<p>The cut-off is chosen on the four pond areas kept for that purpose. Spots under 100 m² are dropped. A mapped pond counts as found when at least half of it is flagged. A flagged spot counts as right when at least half of it is mapped water.</p>
+
+<h2>5. Results on five test areas</h2>
+<table>
+<caption>Table 1. Mapped ponds found, by size. NDWI [6] flags the same amount of ground as NearWater.</caption>
+<tr><th>Pond size</th><th>Mapped ponds</th><th>NearWater</th><th>Boosted trees</th><th>NDWI</th></tr>
+<tr><td>100–300 m²</td><td>2,117</td><td>16%</td><td>13%</td><td>2%</td></tr>
+<tr><td>300–600 m²</td><td>2,040</td><td>40%</td><td>30%</td><td>5%</td></tr>
+<tr><td>600–1,200 m²</td><td>1,718</td><td>60%</td><td>51%</td><td>11%</td></tr>
+<tr><td>1,200–20,000 m²</td><td>2,265</td><td>62%</td><td>58%</td><td>36%</td></tr>
+<tr class="now"><td>All</td><td>8,140</td><td>44%</td><td>38%</td><td>14%</td></tr>
+</table>
+<table>
+<caption>Table 2. Results by area. "Right" is the share of flagged spots that are mapped water. AP is average precision.</caption>
+<tr><th>Area</th><th>Found, NearWater</th><th>Found, trees</th><th>Found, NDWI</th><th>Right, NearWater</th><th>AP, NearWater</th><th>AP, trees</th><th>AP, NDWI</th></tr>
+<tr><td>Barishal</td><td>39%</td><td>34%</td><td>10%</td><td>53%</td><td>0.59</td><td>0.54</td><td>0.36</td></tr>
+<tr><td>Patuakhali</td><td>42%</td><td>37%</td><td>2%</td><td>15%</td><td>0.82</td><td>0.80</td><td>0.64</td></tr>
+<tr><td>Satkhira</td><td>31%</td><td>19%</td><td>28%</td><td>29%</td><td>0.37</td><td>0.37</td><td>0.53</td></tr>
+<tr><td>Banshkhali</td><td>43%</td><td>41%</td><td>4%</td><td>52%</td><td>0.67</td><td>0.65</td><td>0.17</td></tr>
+<tr><td>Pekua</td><td>78%</td><td>75%</td><td>25%</td><td>48%</td><td>0.73</td><td>0.69</td><td>0.32</td></tr>
+</table>
+<p>The boosted trees see each pixel and the average of the pixels around it, and use the same training areas and labels. When NearWater flags the same amount of ground as the trees, it finds 41% of ponds against 38%, so the gain from the network is real but modest. The published WorldCover water class finds 10% of ponds, nearly all of them in Satkhira. There it is better than NearWater: at the same share of ponds found, 39% of its spots are right against 22%.</p>
+<p>Three networks trained from different random starts found 44%, 44% and 43% of ponds.</p>
+<p>In the five areas, 20,447 of 62,802 buildings (33%) are within 20 m of a mapped pond.</p>
+
+<h2>6. What each change did</h2>
+<table>
+<caption>Table 3. Settings compared on the seven areas kept for that purpose. Balance is the mean F1 of ponds found and spots right. The last three columns show known dry ground flagged by mistake.</caption>
+<tr><th>Training</th><th>Balance</th><th>Marsh</th><th>Salt</th><th>Crops</th></tr>
+<tr><td>Pond areas only (first version)</td><td>0.43</td><td>10.1%</td><td>12.1%</td><td>3.3%</td></tr>
+<tr><td>+ open land, one crop in four (second version)</td><td>0.41</td><td>1.2%</td><td>1.8%</td><td>1.8%</td></tr>
+<tr><td>+ open land, one crop in eight</td><td>0.42</td><td>0.9%</td><td>3.3%</td><td>2.0%</td></tr>
+<tr><td>+ open land, without the area of mapped salt fields</td><td>0.42</td><td>1.7%</td><td>9.8%</td><td>1.8%</td></tr>
+<tr><td>+ open land and shrimp ponds, image dates shuffled</td><td>0.42</td><td>7.6%</td><td>8.3%</td><td>3.7%</td></tr>
+<tr class="now"><td>+ open land and shrimp ponds, image dates in order (current)</td><td>0.40</td><td>0.5%</td><td>0.6%</td><td>1.6%</td></tr>
+</table>
+<p>The useful finding is about time. The first networks saw the four image dates in random order, so that the season would not matter. With the dates in order, the network could learn from shrimp ponds and still ignore salt fields. A likely reason is that the two look alike on one date but fill and dry at different times. The balance score fell slightly, and the setting was kept because it made the fewest mistakes on open land. One more setting was dropped because old coastlines in the open map had been used as water labels.</p>
+<p>On the test areas, the share of ponds found in Satkhira went from 43% in the first version to 16% in the second and 31% now. In the other four areas it went from 46% to 48% and 49%.</p>
+
+<h2>7. Check against sharper images</h2>
+<p>A flagged spot that is not on the open map may be a real pond or a mistake. To tell them apart, flagged spots in seven new areas were compared with openly licensed 0.3 m images [7]. Three areas were drawn at random on land like the training areas. The other four are unfamiliar: three random places in the north and a coast of salt fields. Spots were drawn at random and mixed with similar outlines moved to unflagged ground, so the labels were given without knowing which spots were flagged.</p>
+<p><b>The labels were given by a general AI vision model, not by a person. No person has reviewed them yet, and nobody visited the places.</b> The results are a first estimate.</p>
+<table>
+<caption>Table 4. Share of flagged spots that are ponds, with 95% intervals. Each version has its own random sample.</caption>
+<tr><th>Version</th><th>Land like the training areas</th><th>Unfamiliar land</th></tr>
+<tr><td>First</td><td>34% (26–44), 35 of 102</td><td>8% (4–16), 6 of 78</td></tr>
+<tr><td>Second</td><td>51% (41–60), 52 of 102</td><td>20% (12–31), 13 of 66</td></tr>
+<tr class="now"><td>Third, current</td><td>43% (34–53), 43 of 100</td><td>24% (16–35), 18 of 74</td></tr>
+</table>
+<p>The difference between the second and third versions is within the margin of error. Of the 43 ponds seen on familiar land for the current version, 42 are not on the open map. Among the unflagged outlines, 1 of 58 was a pond.</p>
+<figure><img src="examples.jpg" alt="Six 120 m pictures with yellow outlines">
+<figcaption>Figure 1. Flagged spots from the check, each picture 120 m wide. The first three are ponds. The others are mistakes: a dry field, open flood water beside a village, and salt fields. Images: Maxar Open Data Program, © Maxar Technologies, CC BY-NC 4.0, cropped, resampled and brightened.</figcaption></figure>
+
+<h2>8. Limitations</h2>
+<ul>
+<li>Most ponds under 300 m² are missed. They cover three satellite pixels or fewer.</li>
+<li>False alarms remain common, and the method should only be used on land like its training areas.</li>
+<li>Satkhira is still weak. NDWI and the published map separate water from land better there.</li>
+<li>The test areas were chosen because many ponds are mapped there. Their results were seen after each version, and the weak result in Satkhira is the reason shrimp ponds were added. Settings were chosen on other areas, but a completely new test would be stronger evidence.</li>
+<li>Some training areas are in the same region as a test area.</li>
+<li>The sharper images are from 2023 or earlier, so some ponds will have changed since.</li>
+<li>The map shows distance to water. It does not predict drowning, and it has not been checked on the ground.</li>
+</ul>
+
+<h2>9. Next steps</h2>
+<p>The most valuable step is for people to review the picture labels, ideally with someone who knows the places. After that come a new, untouched test area, and a way to separate rivers from ponds, since about one flagged spot in eight on familiar land is a river, canal or other open water.</p>
+
+<h2>References</h2>
+<ol class="refs">
+<li><a href="https://eprints.whiterose.ac.uk/id/eprint/211047/1/Epidemiology%20of%20Drowning%20in%20Bangladesh%20An%20Update.pdf">Epidemiology of Drowning in Bangladesh: An Update.</a></li>
+<li>Yu, Di, Rahman and Tang. <a href="https://mdpi.com/2072-4292/12/17/2692">Fishpond Mapping by Spectral and Spatial-Based Filtering on Google Earth Engine: A Case Study in Singra Upazila of Bangladesh.</a> Remote Sensing 12(17), 2692, 2020.</li>
+<li>Ferriby and others. <a href="https://www.mdpi.com/2072-4292/13/23/4890">Harnessing Machine Learning Techniques for Mapping Aquaculture Waterbodies in Bangladesh.</a> Remote Sensing 13(23), 4890, 2021.</li>
+<li>Zanaga and others. <a href="https://zenodo.org/records/7254221">ESA WorldCover 10 m 2021 v200.</a> 2022.</li>
+<li>Ronneberger, Fischer and Brox. U-Net: Convolutional Networks for Biomedical Image Segmentation. MICCAI, 2015.</li>
+<li>McFeeters. The use of the Normalized Difference Water Index (NDWI) in the delineation of open water features. International Journal of Remote Sensing 17(7), 1996.</li>
+<li><a href="https://registry.opendata.aws/maxar-open-data">Maxar Open Data Program</a>, accessed on 27 December 2026.</li>
+</ol>
+<p class="refs">Contains modified Copernicus Sentinel data 2025–2026. Water outlines © OpenStreetMap contributors, ODbL, through Overture Maps. Buildings from OpenStreetMap, Google and Microsoft through Overture Maps, ODbL. © ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, CC BY 4.0.</p>
+</body>
+</html>
