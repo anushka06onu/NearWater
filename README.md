@@ -62,10 +62,14 @@ Full results are in [`results.json`](results.json).
 ## Limitations
 
 - **Most small ponds are still missed.** A pond under 300 m² covers three pixels or fewer.
-- **It does not work well in Satkhira**, where NDWI ranks pixels better. The area has large shallow ponds that look different from those in most training areas.
+- **It does not work well in Satkhira**, where NDWI ranks pixels better. A likely reason is its large, shallow farm ponds, which look different from most ponds in the training areas.
 - **The open map is not perfect.** It misses some real ponds, so some false alarms may be correct.
 - **The test areas are not random.** They were chosen because their maps are more complete, so results elsewhere may be worse. Pekua also lies next to one of the training areas.
 - **It maps distance to water, not drowning risk.** Nothing has been checked on the ground.
+
+## Browser map
+
+Download this repository and open `docs/index.html` in a browser. No installation is needed. You can switch between the five test areas, show or hide each layer, and change the distance from 5 m to 50 m.
 
 ## Run it yourself
 
@@ -76,6 +80,7 @@ pip install -r requirements.txt
 python run.py --download   # download the data, train and test
 python run.py              # train and test again
 python homes_map.py        # count buildings near ponds and draw the sample map
+python build_web_map.py    # rebuild the files for the browser map
 ```
 
 | File | Purpose |
@@ -85,7 +90,9 @@ python homes_map.py        # count buildings near ponds and draw the sample map
 | `overture.py` | Downloads pond and building outlines |
 | `features.py` | Builds the model inputs and labels |
 | `run.py` | Trains and tests the model |
-| `homes_map.py` | Finds buildings near ponds and draws the map |
+| `homes_map.py` | Finds buildings near ponds and draws the sample map |
+| `build_web_map.py` | Writes the data for the browser map |
+| `docs/` | The browser map |
 
 ## Data and credits
 
