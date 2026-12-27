@@ -3,6 +3,7 @@ from pathlib import Path
 
 CACHE = Path("cache")
 OVERTURE_RELEASE = "2026-12-16.0"
+BANDS = ["B02", "B03", "B04", "B08", "B11", "B12"]  # blue, green, red, near infrared, two shortwave infrared
 SIZE_DEG = 0.05  # each area is about 5 km x 5 km
 
 # South-west corner (lon, lat). Chosen because the open map already covers most of
@@ -15,14 +16,28 @@ AREAS = {
     "Pekua": (91.95, 22.25),
 }
 
-# Extra areas used for training and for choosing settings. Never used as test areas.
+# Used for training and for choosing settings. Never used as test areas.
 EXTRA = {
     "Koyra": (89.30, 22.20),
     "Chakaria": (92.00, 22.20),
     "Noakhali": (91.10, 22.80),
     "Companiganj": (91.20, 22.80),
     "Cumilla": (90.95, 23.65),
+    # Named by region because these windows do not follow local boundaries.
+    "Southwest A": (89.10, 22.20),
+    "Southwest C": (89.00, 22.45),
+    "Southwest D": (89.75, 22.80),
+    "Southwest E": (89.50, 22.70),
+    "Southwest F": (89.45, 22.50),
+    "Southwest G": (89.55, 23.05),
+    "Southeast A": (91.45, 22.45),
+    "Southeast B": (91.80, 22.45),
+    "East A": (90.90, 23.40),
+    "East B": (91.25, 23.25),
+    "North A": (90.30, 24.70),
 }
+# Extra areas kept back from training to choose the cut-off.
+CHECK = ["Koyra", "Cumilla", "Southwest F", "Southeast B"]
 ALL_AREAS = AREAS | EXTRA
 
 

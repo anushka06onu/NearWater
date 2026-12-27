@@ -9,10 +9,9 @@ from rasterio.enums import Resampling
 from rasterio.warp import transform_bounds
 from rasterio.windows import from_bounds
 
-from config import ALL_AREAS, CACHE, SIZE_DEG, bbox
+from config import ALL_AREAS, BANDS, CACHE, SIZE_DEG, bbox
 
 BUCKET = "https://sentinel-cogs.s3.us-west-2.amazonaws.com/"
-BANDS = ["B02", "B03", "B04", "B08", "B11", "B12"]
 SEASONS = [[("2025", "11")], [("2025", "12")], [("2026", "1")], [("2026", "2"), ("2026", "3")]]
 NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
 
