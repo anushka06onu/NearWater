@@ -1,4 +1,4 @@
-"""Train on four areas, test on the fifth, and repeat for every area."""
+"""Test the pond detector on five areas, each time training only on the other areas."""
 import argparse
 import json
 
@@ -7,7 +7,7 @@ import pyarrow.parquet as pq
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score
 
-from config import AREAS, CACHE, bbox
+from config import ALL_AREAS, AREAS, CACHE, EXTRA, bbox
 from features import FINE, NDWI, load
 from overture import fetch
 from sentinel import download
@@ -16,10 +16,10 @@ SIZES = [(100, 300), (300, 600), (600, 1200), (1200, 20000)]  # pond area in m2
 
 
 def get_data():
-    for area in AREAS:
+    for area in ALL_AREAS:
         print(area, download(area), flush=True)
     for theme, kind, name in (("base", "water", "water"), ("buildings", "building", "homes")):
-        for area in AREAS:
+        for area in ALL_AREAS if name == "water" else AREAS:
             pq.write_table(fetch(theme, kind, bbox(area), ["geometry", "sources"]), CACHE / f"{name}_{area}.parquet")
 
 
@@ -30,7 +30,7 @@ def usable(d):
 def sample(areas, rng, n=45000):
     xs, ys = [], []
     for d in areas:
-        i = rng.choice(np.flatnonzero(usable(d)), n, replace=False)
+        i = rng.choice(np.flatnonzero(usable(d) & ~d["unmapped"]), n, replace=False)
         xs.append(d["x"].reshape(len(d["x"]), -1)[:, i].T)
         ys.append(d["share"].ravel()[i] >= 0.5)
     return np.concatenate(xs), np.concatenate(ys)
@@ -57,32 +57,37 @@ def ponds_found(pred, pond_id):
 
 
 def model():
-    return HistGradientBoostingClassifier(max_iter=200, learning_rate=0.08, l2_regularization=1, random_state=0)
+    return HistGradientBoostingClassifier(max_iter=150, learning_rate=0.08, l2_regularization=1, early_stopping=False, random_state=0)
 
 
-def evaluate(test, data):
-    rng = np.random.default_rng(0)
-    train = [a for a in AREAS if a != test]
-    # The cut-off is chosen by holding out each training area in turn, never on the test area.
-    cuts = np.arange(0.02, 0.9, 0.02)
+def predict(train, d, rng):
+    m = model().fit(*sample(train, rng))
+    return m.predict_proba(d["x"].reshape(len(d["x"]), -1).T)[:, 1].reshape(d["share"].shape)
+
+
+def choose_cut(data):
+    """Pick the cut-off by holding out each extra area in turn. Test areas are never used."""
+    rng, cuts = np.random.default_rng(0), np.arange(0.02, 0.98, 0.02)
     f1 = np.zeros(len(cuts))
-    for held in train:
-        x, y = sample([data[a] for a in train if a != held], rng)
-        xv, yv = sample([data[held]], rng)
-        pv = model().fit(x, y).predict_proba(xv)[:, 1]
-        f1 += [scores(pv > t, yv)["f1"] for t in cuts]
-    cut = cuts[f1.argmax()]
+    for held in EXTRA:
+        d = data[held]
+        ok = usable(d)
+        prob = predict([data[a] for a in EXTRA if a != held], d, rng)[ok]
+        f1 += [scores(prob > t, d["share"][ok] >= 0.5)["f1"] for t in cuts]
+    return cuts[f1.argmax()]
 
-    x, y = sample([data[a] for a in train], rng)
+
+def evaluate(test, data, cut):
     d = data[test]
-    prob = model().fit(x, y).predict_proba(d["x"].reshape(len(d["x"]), -1).T)[:, 1].reshape(d["share"].shape)
+    prob = predict([data[a] for a in ALL_AREAS if a != test], d, np.random.default_rng(0))
     ok, truth = usable(d), d["share"] >= 0.5
-    pred = prob > cut
+    seen = ~d["no_image"]
+    pred = (prob > cut) & seen
     # Fair comparison: the simple water index may flag exactly as many pixels as the model.
     ndwi = d["x"][NDWI]
-    simple = ndwi > np.quantile(ndwi, 1 - pred.mean())
-    np.savez_compressed(CACHE / f"pred_{test}.npz", prob=prob.astype("float32"), cut=cut)
-    return dict(area=test, cut=float(cut), flagged=float(pred.mean()), mapped_water=float(truth[ok].mean()),
+    simple = (ndwi > np.quantile(ndwi[seen], 1 - pred[seen].mean())) & seen
+    np.savez_compressed(CACHE / f"pred_{test}.npz", prob=(prob * seen).astype("float32"), cut=cut)
+    return dict(area=test, cut=float(cut), flagged=float(pred[seen].mean()), mapped_water=float(truth[ok].mean()),
                 ap_model=float(average_precision_score(truth[ok], prob[ok])),
                 ap_simple=float(average_precision_score(truth[ok], ndwi[ok])),
                 model=scores(pred[ok], truth[ok]) | dict(found=ponds_found(pred, d["pond_id"])),
@@ -94,8 +99,9 @@ if __name__ == "__main__":
     ap.add_argument("--download", action="store_true", help="fetch the public data first")
     if ap.parse_args().download:
         get_data()
-    data = {a: load(a) for a in AREAS}
-    results = [evaluate(a, data) for a in AREAS]
+    data = {a: load(a) for a in ALL_AREAS}
+    cut = choose_cut(data)
+    results = [evaluate(a, data, cut) for a in AREAS]
     with open("results.json", "w") as f:
         json.dump(results, f, indent=1)
     for r in results:

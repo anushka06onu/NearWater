@@ -33,8 +33,7 @@ def draw(area, d, homes, near, scale=5, crop=200):
     rows, cols = d["share"].shape
     r0, c0 = (rows - crop) // 2, (cols - crop) // 2
     s = np.s_[r0:r0 + crop, c0:c0 + crop]
-    n = d["x"].shape[0] // 2
-    rgb = np.stack([d["x"][n + b][s] for b in (2, 1, 0)], -1)
+    rgb = np.stack([d["x"][b][s] for b in (2, 1, 0)], -1)
     lo, hi = np.percentile(rgb, (1, 99.5), axis=(0, 1))
     img = (np.clip((rgb - lo) / (hi - lo), 0, 1) ** 0.8 * 255).astype("uint8")
     img = np.kron(img, np.ones((scale, scale, 1), "uint8"))

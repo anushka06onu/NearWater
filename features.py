@@ -5,12 +5,12 @@ import pyproj
 import shapely
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
-from scipy.ndimage import maximum_filter, uniform_filter
+from scipy.ndimage import binary_dilation, maximum_filter, uniform_filter
 
 from config import CACHE
 
 FINE = 5  # labels are drawn at 2 m, then averaged to the 10 m satellite pixel
-NDWI, MNDWI = 6, 7  # feature positions of the two standard water indices
+NDWI, MNDWI = 6, 7  # positions of the two water indices
 
 
 def project(geometry, crs):
@@ -43,11 +43,24 @@ def load(area):
     def nd(a, b):
         return (a - b) / (a + b + 1e-3)
 
-    feats = []
-    for season in range(2):
-        blue, green, red, nir, swir1, swir2 = b = bands[6 * season:6 * season + 6]
+    dates = []
+    for i in range(0, len(bands), 6):
+        blue, green, red, nir, swir1, swir2 = b = bands[i:i + 6]
         index = [nd(green, nir), nd(green, swir1), nd(nir, red)]
-        feats += list(b) + index
+        feats = list(b) + index
         feats += [uniform_filter(i, 3) for i in index] + [uniform_filter(i, 7) for i in index]
         feats += [maximum_filter(index[0], 3), nir - uniform_filter(nir, 5)]
-    return dict(x=np.array(feats, "float32"), share=share, ignore=ignore, pond_id=pond_id, grid=grid, crs=crs)
+        dates.append(feats)
+    dates = np.array(dates, "float32")
+    # Pixels outside a satellite pass are zero. Drop them and their neighbours.
+    no_image = binary_dilation((bands == 0).any(0), iterations=4)
+    ignore |= no_image
+    pond_id[np.kron(no_image, np.ones((FINE, FINE), bool))] = 0
+    q1, mid, q3 = np.percentile(dates[:, :, ~no_image], (25, 50, 75), axis=2)[..., None, None]
+    relative = (dates - mid) / (q3 - q1 + 1e-6)  # compared with the rest of the same image
+    x = np.concatenate([f(v, axis=0) for v in (dates, relative) for f in (np.median, np.min, np.max)])
+
+    # Clear water that the open map does not show. Left out of training, but never out of testing.
+    unmapped = (x[NDWI] > 0) & (x[MNDWI] > 0.05) & (share <= 0.1)
+    return dict(x=x.astype("float32"), share=share, ignore=ignore, unmapped=unmapped, no_image=no_image,
+                pond_id=pond_id, grid=grid, crs=crs)
