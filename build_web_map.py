@@ -93,9 +93,13 @@ if __name__ == "__main__":
     with open("results.json") as f:
         results = json.load(f)["areas"]
     areas = [build(r["area"], r) for r in results]
-    with open("check/second/score.json") as f:
+    with open("check/third/score.json") as f:
         check = json.load(f)
     with open("check/first/score.json") as f:
         check["before"] = json.load(f)
+    with open("baselines.json") as f:
+        trees = [r["trees"] for r in json.load(f)["areas"]]
+    sizes = [s for r in trees for s in r["by_size"].values()]
+    check["trees_found"] = sum(s["found"] for s in sizes) / sum(s["ponds"] for s in sizes)
     with open("docs/data/summary.js", "w") as f:
         f.write(f"const SUMMARY = {json.dumps(dict(areas=areas, results=results, check=check), separators=(',', ':'))};\n")
