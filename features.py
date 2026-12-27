@@ -5,12 +5,12 @@ import pyproj
 import shapely
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
-from scipy.ndimage import binary_dilation, maximum_filter, uniform_filter
+from scipy.ndimage import binary_dilation
 
-from config import CACHE
+from config import BANDS, CACHE
 
 FINE = 5  # labels are drawn at 2 m, then averaged to the 10 m satellite pixel
-NDWI, MNDWI = 6, 7  # positions of the two water indices
+UP = 2    # the network predicts at 5 m, two output pixels per satellite pixel along each side
 
 
 def project(geometry, crs):
@@ -43,24 +43,27 @@ def load(area):
     def nd(a, b):
         return (a - b) / (a + b + 1e-3)
 
-    dates = []
-    for i in range(0, len(bands), 6):
-        blue, green, red, nir, swir1, swir2 = b = bands[i:i + 6]
-        index = [nd(green, nir), nd(green, swir1), nd(nir, red)]
-        feats = list(b) + index
-        feats += [uniform_filter(i, 3) for i in index] + [uniform_filter(i, 7) for i in index]
-        feats += [maximum_filter(index[0], 3), nir - uniform_filter(nir, 5)]
-        dates.append(feats)
-    dates = np.array(dates, "float32")
     # Pixels outside a satellite pass are zero. Drop them and their neighbours.
     no_image = binary_dilation((bands == 0).any(0), iterations=4)
     ignore |= no_image
     pond_id[np.kron(no_image, np.ones((FINE, FINE), bool))] = 0
-    q1, mid, q3 = np.percentile(dates[:, :, ~no_image], (25, 50, 75), axis=2)[..., None, None]
-    relative = (dates - mid) / (q3 - q1 + 1e-6)  # compared with the rest of the same image
-    x = np.concatenate([f(v, axis=0) for v in (dates, relative) for f in (np.median, np.min, np.max)])
+
+    # Each band is compared with the rest of the same image, so haze and season matter less.
+    q1, mid, q3 = np.percentile(bands[:, ~no_image], (25, 50, 75), axis=1)[..., None, None]
+    relative = (bands - mid) / (q3 - q1 + 1e-6)
+    dates = bands.reshape(-1, len(BANDS), rows, cols)
+    blue, green, red, nir, swir1, swir2 = dates.transpose(1, 0, 2, 3)
+    ndwi, mndwi = nd(green, nir), nd(green, swir1)
+    image = np.concatenate([relative.reshape(dates.shape), 3 * np.stack([ndwi, mndwi], 1)], 1)
+    image = np.clip(image.reshape(-1, rows, cols), -5, 5).astype("float32")
 
     # Clear water that the open map does not show. Left out of training, but never out of testing.
-    unmapped = (x[NDWI] > 0) & (x[MNDWI] > 0.05) & (share <= 0.1)
-    return dict(x=x.astype("float32"), share=share, ignore=ignore, unmapped=unmapped, no_image=no_image,
-                pond_id=pond_id, grid=grid, crs=crs)
+    ndwi, mndwi = np.median(ndwi, 0), np.median(mndwi, 0)
+    unmapped = (ndwi > 0) & (mndwi > 0.05) & (share <= 0.1)
+
+    # The same labels on the 5 m grid that the network predicts.
+    twice = np.kron(pond_id > 0, np.ones((UP, UP), "uint8"))
+    fine_share = twice.reshape(rows * UP, FINE, cols * UP, FINE).mean((1, 3)).astype("float32")
+    trusted = np.kron(~ignore & ~unmapped, np.ones((UP, UP), "float32")).astype("float32")
+    return dict(image=image, ndwi=ndwi, rgb=np.median(dates[:, [2, 1, 0]], 0), share=share, ignore=ignore,
+                no_image=no_image, fine_share=fine_share, fine_weight=trusted, pond_id=pond_id, grid=grid, crs=crs)

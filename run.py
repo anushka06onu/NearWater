@@ -1,114 +1,125 @@
-"""Test the pond detector on five areas, each time training only on the other areas."""
+"""Train the pond detector on the extra areas and test it on five areas it has never seen."""
 import argparse
 import json
 
 import numpy as np
 import pyarrow.parquet as pq
-from sklearn.ensemble import HistGradientBoostingClassifier
+import torch
+from scipy.ndimage import label
 from sklearn.metrics import average_precision_score
 
-from config import ALL_AREAS, AREAS, CACHE, EXTRA, bbox
-from features import FINE, NDWI, load
+import network
+from config import ALL_AREAS, AREAS, CACHE, CHECK, EXTRA, bbox
+from features import FINE, UP, load
 from overture import fetch
 from sentinel import download
 
 SIZES = [(100, 300), (300, 600), (600, 1200), (1200, 20000)]  # pond area in m2
+MIN_SPOT = 4  # smallest flagged spot kept, in 5 m pixels (100 m2)
 
 
 def get_data():
     for area in ALL_AREAS:
-        print(area, download(area), flush=True)
+        print(area, *download(area), flush=True)
     for theme, kind, name in (("base", "water", "water"), ("buildings", "building", "homes")):
         for area in ALL_AREAS if name == "water" else AREAS:
             pq.write_table(fetch(theme, kind, bbox(area), ["geometry", "sources"]), CACHE / f"{name}_{area}.parquet")
 
 
 def usable(d):
-    return ~d["ignore"] & ((d["share"] >= 0.5) | (d["share"] <= 0.1))
+    """5 m pixels where we know the answer: clearly water or clearly not, and seen by the satellite."""
+    clear = (d["fine_share"] >= 0.5) | (d["fine_share"] <= 0.1)
+    return clear & np.kron(~d["ignore"], np.ones((UP, UP), bool))
 
 
-def sample(areas, rng, n=45000):
-    xs, ys = [], []
-    for d in areas:
-        i = rng.choice(np.flatnonzero(usable(d) & ~d["unmapped"]), n, replace=False)
-        xs.append(d["x"].reshape(len(d["x"]), -1)[:, i].T)
-        ys.append(d["share"].ravel()[i] >= 0.5)
-    return np.concatenate(xs), np.concatenate(ys)
+def clean(flagged, d):
+    """Drop spots under 100 m2 and anything the satellite did not see."""
+    flagged = flagged & np.kron(~d["no_image"], np.ones((UP, UP), bool))
+    spots, _ = label(flagged)
+    size = np.bincount(spots.ravel())
+    size[0] = 0
+    return size[spots] >= MIN_SPOT
 
 
-def scores(pred, truth):
-    hit = (pred & truth).sum()
-    p, r = hit / max(pred.sum(), 1), hit / truth.sum()
-    return dict(precision=float(p), recall=float(r), f1=float(2 * p * r / max(p + r, 1e-9)))
-
-
-def ponds_found(pred, pond_id):
-    """Share of mapped ponds with at least half their area flagged, by pond size."""
-    fine = np.kron(pred, np.ones((FINE, FINE), bool)).ravel()
-    size = np.bincount(pond_id.ravel())
-    covered = np.bincount(pond_id.ravel(), fine) / np.maximum(size, 1)
+def ponds_found(flagged, d):
+    """A mapped pond counts as found when at least half of it is flagged."""
+    ids = d["pond_id"]
+    on_2m = np.kron(flagged, np.ones((FINE, FINE), bool)).reshape(ids.shape[0], UP, ids.shape[1], UP).mean((1, 3))
+    size = np.bincount(ids.ravel())
+    covered = np.bincount(ids.ravel(), on_2m.ravel()) / np.maximum(size, 1)
     m2 = size * (10 / FINE) ** 2
     m2[0] = 0
-    out = {}
-    for lo, hi in SIZES:
-        s = (m2 >= lo) & (m2 < hi)
-        out[f"{lo}-{hi}"] = dict(ponds=int(s.sum()), found=float((covered[s] >= 0.5).mean()))
-    return out
+    return m2, covered >= 0.5
 
 
-def model():
-    return HistGradientBoostingClassifier(max_iter=150, learning_rate=0.08, l2_regularization=1, early_stopping=False, random_state=0)
+def spots_right(flagged, d):
+    """Share of flagged spots that lie at least half on mapped water."""
+    spots, n = label(flagged & np.kron(~d["ignore"], np.ones((UP, UP), bool)))
+    size = np.bincount(spots.ravel(), minlength=n + 1)[1:]
+    wet = np.bincount(spots.ravel(), d["fine_share"].ravel(), minlength=n + 1)[1:]
+    return float((wet / size >= 0.5).mean()) if n else 0.0
 
 
-def predict(train, d, rng):
-    m = model().fit(*sample(train, rng))
-    return m.predict_proba(d["x"].reshape(len(d["x"]), -1).T)[:, 1].reshape(d["share"].shape)
+def scores(flagged, d):
+    ok, truth = usable(d), d["fine_share"] >= 0.5
+    hit = (flagged & truth & ok).sum()
+    m2, found = ponds_found(flagged, d)
+    ponds = (m2 >= SIZES[0][0]) & (m2 < SIZES[-1][1])
+    recall, precision = float(found[ponds].mean()), spots_right(flagged, d)
+    by_size = {f"{lo}-{hi}": dict(ponds=int(s.sum()), found=int(found[s].sum()))
+               for lo, hi in SIZES for s in [(m2 >= lo) & (m2 < hi)]}
+    return dict(precision=float(hit / max((flagged & ok).sum(), 1)), recall=float(hit / (truth & ok).sum()),
+                spots_right=precision, ponds_found=recall,
+                pond_f1=2 * precision * recall / max(precision + recall, 1e-9), by_size=by_size)
 
 
-def choose_cut(data):
-    """Pick the cut-off by holding out each extra area in turn. Test areas are never used."""
-    rng, cuts = np.random.default_rng(0), np.arange(0.02, 0.98, 0.02)
-    f1 = np.zeros(len(cuts))
-    for held in EXTRA:
-        d = data[held]
-        ok = usable(d)
-        prob = predict([data[a] for a in EXTRA if a != held], d, rng)[ok]
-        f1 += [scores(prob > t, d["share"][ok] >= 0.5)["f1"] for t in cuts]
-    return cuts[f1.argmax()]
+def choose_cut(maps, data):
+    """The cut-off with the best balance of ponds found and spots that are right, on the check areas."""
+    cuts = np.array([0.02, 0.04, 0.06, 0.08, *np.arange(0.1, 0.9, 0.05)])
+    f1 = [np.mean([scores(clean(maps[a] > t, data[a]), data[a])["pond_f1"] for a in maps]) for t in cuts]
+    print("cut-offs", dict(zip(cuts.round(2).tolist(), np.round(f1, 3).tolist())))
+    return float(cuts[int(np.argmax(f1))])
 
 
-def evaluate(test, data, cut):
-    d = data[test]
-    prob = predict([data[a] for a in ALL_AREAS if a != test], d, np.random.default_rng(0))
-    ok, truth = usable(d), d["share"] >= 0.5
-    seen = ~d["no_image"]
-    pred = (prob > cut) & seen
-    # Fair comparison: the simple water index may flag exactly as many pixels as the model.
-    ndwi = d["x"][NDWI]
-    simple = (ndwi > np.quantile(ndwi[seen], 1 - pred[seen].mean())) & seen
-    np.savez_compressed(CACHE / f"pred_{test}.npz", prob=(prob * seen).astype("float32"), cut=cut)
-    return dict(area=test, cut=float(cut), flagged=float(pred[seen].mean()), mapped_water=float(truth[ok].mean()),
+def evaluate(area, prob, d, cut):
+    flagged = clean(prob > cut, d)
+    np.savez_compressed(CACHE / f"pred_{area}.npz", prob=prob.astype("float16"), flagged=flagged)
+    # Fair comparison: the simple water index may flag exactly as much ground as the model.
+    ndwi = network.enlarge(d["ndwi"])
+    seen = np.kron(~d["no_image"], np.ones((UP, UP), bool))
+    simple = (ndwi > np.quantile(ndwi[seen], 1 - flagged[seen].mean())) & seen
+    ok, truth = usable(d), d["fine_share"] >= 0.5
+    return dict(area=area, flagged=float(flagged[seen].mean()),
                 ap_model=float(average_precision_score(truth[ok], prob[ok])),
                 ap_simple=float(average_precision_score(truth[ok], ndwi[ok])),
-                model=scores(pred[ok], truth[ok]) | dict(found=ponds_found(pred, d["pond_id"])),
-                simple=scores(simple[ok], truth[ok]) | dict(found=ponds_found(simple, d["pond_id"])))
+                model=scores(flagged, d), simple=scores(simple, d))
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--download", action="store_true", help="fetch the public data first")
-    if ap.parse_args().download:
+    ap.add_argument("--reuse", action="store_true", help="test the saved network without training again")
+    ap.add_argument("--steps", type=int, default=1100)
+    args = ap.parse_args()
+    if args.download:
         get_data()
     data = {a: load(a) for a in ALL_AREAS}
-    cut = choose_cut(data)
-    results = [evaluate(a, data, cut) for a in AREAS]
+    if args.reuse:
+        net = network.PondNet(len(data["Pekua"]["image"]))
+        net.load_state_dict(torch.load(CACHE / "pondnet.pt", weights_only=True))
+        net.eval()
+    else:
+        net = network.train([data[a] for a in EXTRA if a not in CHECK], args.steps)
+        torch.save(net.state_dict(), CACHE / "pondnet.pt")
+    cut = choose_cut({a: network.predict(net, data[a]) for a in CHECK}, data)
+    results = [evaluate(a, network.predict(net, data[a]), data[a], cut) for a in AREAS]
     with open("results.json", "w") as f:
-        json.dump(results, f, indent=1)
+        json.dump(dict(cut=cut, areas=results), f, indent=1)
+    print(f"cut {cut:.2f}")
     for r in results:
-        print(f"{r['area']}: cut {r['cut']:.2f}, flagged {r['flagged']:.1%}, AP {r['ap_model']:.2f} vs {r['ap_simple']:.2f}")
-        for k in ("model", "simple"):
-            m = r[k]
-            print(f"{r['area']:11}{k:7} P {m['precision']:.2f} R {m['recall']:.2f} F1 {m['f1']:.2f} found",
-                  *(f"{s}:{v['found']:.0%}/{v['ponds']}" for s, v in m["found"].items()))
+        print(f"{r['area']:11} AP {r['ap_model']:.2f} vs {r['ap_simple']:.2f}", *(
+            f"| {k}: P {r[k]['precision']:.2f} R {r[k]['recall']:.2f} spots {r[k]['spots_right']:.2f} ponds {r[k]['ponds_found']:.2f}"
+            for k in ("model", "simple")))
     for k in ("model", "simple"):
-        print(k, "all areas:", *(f"{lo}-{hi}: {sum(r[k]['found'][f'{lo}-{hi}']['found'] * r[k]['found'][f'{lo}-{hi}']['ponds'] for r in results) / sum(r[k]['found'][f'{lo}-{hi}']['ponds'] for r in results):.0%}" for lo, hi in SIZES))
+        print(k, *(f"{s}: {sum(r[k]['by_size'][s]['found'] for r in results) / sum(r[k]['by_size'][s]['ponds'] for r in results):.0%}"
+                   for s in results[0][k]["by_size"]))
