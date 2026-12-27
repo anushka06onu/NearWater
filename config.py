@@ -40,7 +40,23 @@ EXTRA = {
 CHECK = ["Koyra", "Cumilla", "Southwest F", "Southeast B"]
 ALL_AREAS = AREAS | EXTRA
 
+# New areas with openly available 0.3 m images. Only used to check marked spots, never for training.
+# Familiar areas were drawn at random between Dhaka and Cumilla, where the land is like the training areas.
+FAMILIAR = {
+    "Meghna A": (90.85, 23.60),
+    "Meghna B": (90.75, 23.70),
+    "Meghna C": (90.85, 23.85),
+}
+# Unfamiliar areas are three random places in the north, and a coast covered by salt fields.
+UNFAMILIAR = {
+    "Central": (90.55, 24.10),
+    "Northeast A": (91.35, 24.55),
+    "Northeast B": (92.10, 24.60),
+    "South coast": (91.885, 21.60),
+}
+SHARP_AREAS = FAMILIAR | UNFAMILIAR
+
 
 def bbox(area):
-    x, y = ALL_AREAS[area]
+    x, y = (ALL_AREAS | SHARP_AREAS)[area]
     return x, y, x + SIZE_DEG, y + SIZE_DEG
