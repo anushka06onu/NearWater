@@ -31,11 +31,13 @@ class PondNet(nn.Module):
         return self.fine(a)
 
 
-def batch(areas, rng, n=16, size=64):
-    """Random crops, flipped and turned. Image dates are shuffled so their order does not matter."""
+def batch(areas, land, rng, n=16, size=64):
+    """Random crops, flipped and turned. Image dates are shuffled so their order does not matter.
+    One crop in four comes from the marsh, salt and crop areas."""
     xs, ys, ws = [], [], []
-    for _ in range(n):
-        d = areas[rng.integers(len(areas))]
+    for i in range(n):
+        pool = land if land and i % 4 == 0 else areas
+        d = pool[rng.integers(len(pool))]
         r, c = (rng.integers(0, s - size) for s in d["image"].shape[1:])
         s, f = np.s_[:, r:r + size, c:c + size], np.s_[r * UP:(r + size) * UP, c * UP:(c + size) * UP]
         x = d["image"][s]
@@ -51,7 +53,7 @@ def batch(areas, rng, n=16, size=64):
     return (torch.from_numpy(np.stack(v).astype("float32")) for v in (xs, ys, ws))
 
 
-def train(areas, steps=900, seed=0):
+def train(areas, land=(), steps=900, seed=0):
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     net = PondNet(areas[0]["image"].shape[0]).to(memory_format=torch.channels_last)
@@ -59,7 +61,7 @@ def train(areas, steps=900, seed=0):
     plan = torch.optim.lr_scheduler.OneCycleLR(opt, 3e-3, total_steps=steps)
     net.train()
     for _ in range(steps):
-        x, y, w = batch(areas, rng)
+        x, y, w = batch(areas, land, rng)
         p = net(x.to(memory_format=torch.channels_last))[:, 0]
         bce = (F.binary_cross_entropy_with_logits(p, y, reduction="none") * w).sum() / w.sum()
         q = torch.sigmoid(p) * w

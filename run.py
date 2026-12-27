@@ -9,8 +9,9 @@ from scipy.ndimage import label
 from sklearn.metrics import average_precision_score
 
 import network
-from config import ALL_AREAS, AREAS, CACHE, CHECK, EXTRA, bbox
+from config import ALL_AREAS, AREAS, CACHE, CHECK, EXTRA, LAND, LAND_CHECK, bbox
 from features import FINE, UP, load
+from landcover import download_cover
 from overture import fetch
 from sentinel import download
 
@@ -21,6 +22,8 @@ MIN_SPOT = 4  # smallest flagged spot kept, in 5 m pixels (100 m2)
 def get_data():
     for area in ALL_AREAS:
         print(area, *download(area), flush=True)
+    for area in LAND:
+        download_cover(area)
     for theme, kind, name in (("base", "water", "water"), ("buildings", "building", "homes")):
         for area in ALL_AREAS if name == "water" else AREAS:
             pq.write_table(fetch(theme, kind, bbox(area), ["geometry", "sources"]), CACHE / f"{name}_{area}.parquet")
@@ -81,6 +84,16 @@ def choose_cut(maps, data):
     return float(cuts[int(np.argmax(f1))])
 
 
+def false_alarms(net, cut, data):
+    """Share of known dry ground that is flagged in the open-land areas kept back from training."""
+    out = {}
+    for a in LAND_CHECK:
+        d = data[a]
+        dry = (d["fine_weight"] > 0) & (d["fine_share"] == 0)
+        out[a] = float(clean(network.predict(net, d) > cut, d)[dry].mean())
+    return out
+
+
 def evaluate(area, prob, d, cut):
     flagged = clean(prob > cut, d)
     np.savez_compressed(CACHE / f"pred_{area}.npz", prob=prob.astype("float16"), flagged=flagged)
@@ -99,7 +112,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--download", action="store_true", help="fetch the public data first")
     ap.add_argument("--reuse", action="store_true", help="test the saved network without training again")
-    ap.add_argument("--steps", type=int, default=1100)
+    ap.add_argument("--steps", type=int, default=1400)
     args = ap.parse_args()
     if args.download:
         get_data()
@@ -109,13 +122,15 @@ if __name__ == "__main__":
         net.load_state_dict(torch.load(CACHE / "pondnet.pt", weights_only=True))
         net.eval()
     else:
-        net = network.train([data[a] for a in EXTRA if a not in CHECK], args.steps)
+        net = network.train([data[a] for a in EXTRA if a not in CHECK],
+                            [data[a] for a in LAND if a not in LAND_CHECK], args.steps)
         torch.save(net.state_dict(), CACHE / "pondnet.pt")
     cut = choose_cut({a: network.predict(net, data[a]) for a in CHECK}, data)
     results = [evaluate(a, network.predict(net, data[a]), data[a], cut) for a in AREAS]
+    alarms = false_alarms(net, cut, data)
     with open("results.json", "w") as f:
-        json.dump(dict(cut=cut, areas=results), f, indent=1)
-    print(f"cut {cut:.2f}")
+        json.dump(dict(cut=cut, open_land_flagged=alarms, areas=results), f, indent=1)
+    print(f"cut {cut:.2f}", alarms)
     for r in results:
         print(f"{r['area']:11} AP {r['ap_model']:.2f} vs {r['ap_simple']:.2f}", *(
             f"| {k}: P {r[k]['precision']:.2f} R {r[k]['recall']:.2f} spots {r[k]['spots_right']:.2f} ponds {r[k]['ponds_found']:.2f}"

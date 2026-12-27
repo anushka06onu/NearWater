@@ -38,7 +38,26 @@ EXTRA = {
 }
 # Extra areas kept back from training to choose the cut-off.
 CHECK = ["Koyra", "Cumilla", "Southwest F", "Southeast B"]
-ALL_AREAS = AREAS | EXTRA
+
+# Marshes, salt fields and crop fields that look like water. Few ponds are mapped there, so the network
+# learns only from their mapped water, ground that a land cover map shows as open land, and mapped salt fields.
+LAND = {
+    "Marsh A": (91.20, 24.90),
+    "Marsh B": (91.15, 24.70),
+    "Marsh C": (91.00, 24.40),
+    "Marsh D": (91.10, 24.80),
+    "Salt A": (91.88, 21.51),
+    "Salt B": (91.85, 21.85),
+    "Salt C": (91.95, 21.75),
+    "Salt D": (91.90, 21.75),
+    "Crops A": (89.35, 24.55),
+    "Crops B": (88.85, 25.05),
+    "Crops C": (91.05, 24.00),
+    "Crops D": (89.45, 24.80),
+}
+# Kept back from training to measure false alarms on open land.
+LAND_CHECK = ["Marsh D", "Salt D", "Crops D"]
+ALL_AREAS = AREAS | EXTRA | LAND
 
 # New areas with openly available 0.3 m images. Only used to check marked spots, never for training.
 # Familiar areas were drawn at random between Dhaka and Cumilla, where the land is like the training areas.

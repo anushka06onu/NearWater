@@ -5,11 +5,12 @@ import pyproj
 import shapely
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
-from scipy.ndimage import binary_dilation
+from scipy.ndimage import binary_dilation, binary_erosion
 
-from config import BANDS, CACHE
+from config import BANDS, CACHE, LAND
 
 FINE = 5  # labels are drawn at 2 m, then averaged to the 10 m satellite pixel
+OPEN_LAND = (30, 40, 60, 90)  # grass, crops, bare ground and marsh in ESA WorldCover
 UP = 2    # the network predicts at 5 m, two output pixels per satellite pixel along each side
 
 
@@ -63,9 +64,24 @@ def load(area):
     ndwi, mndwi = np.median(ndwi, 0), np.median(mndwi, 0)
     unmapped = (ndwi > 0) & (mndwi > 0.05) & (share <= 0.1)
 
+    # In the marsh, salt and crop areas the open map misses most ponds, so ground beside trees, buildings
+    # and water, where a missing pond is likely, is left out of training.
+    known = ~unmapped
+    if area in LAND:
+        cover = np.load(CACHE / f"cover_{area}.npy")
+        known &= binary_erosion(np.isin(cover, OPEN_LAND)) | (share > 0.1)
+        # Old coastlines and salt fields can be drawn as water. Trust mapped water here only if it looks like water.
+        known &= (share <= 0.1) | ((ndwi > 0) & (mndwi > 0.05))
+        raw = pq.read_table(CACHE / f"salt_{area}.parquet")["geometry"].to_numpy(zero_copy_only=False)
+        if len(raw):
+            salt = rasterize(project(shapely.from_wkb(raw), crs), out_shape=(rows, cols),
+                             transform=from_origin(grid[0], grid[3], 10, 10), dtype="uint8") > 0
+            known |= salt
+            pond_id[np.kron(salt, np.ones((FINE, FINE), bool))] = 0
+
     # The same labels on the 5 m grid that the network predicts.
     twice = np.kron(pond_id > 0, np.ones((UP, UP), "uint8"))
     fine_share = twice.reshape(rows * UP, FINE, cols * UP, FINE).mean((1, 3)).astype("float32")
-    trusted = np.kron(~ignore & ~unmapped, np.ones((UP, UP), "float32")).astype("float32")
+    trusted = np.kron(~ignore & known, np.ones((UP, UP), "float32")).astype("float32")
     return dict(image=image, ndwi=ndwi, rgb=np.median(dates[:, [2, 1, 0]], 0), share=share, ignore=ignore,
                 no_image=no_image, fine_share=fine_share, fine_weight=trusted, pond_id=pond_id, grid=grid, crs=crs)
