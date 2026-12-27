@@ -1,8 +1,11 @@
 """Prepare a blind check of marked spots against sharp images, and score the answers.
 
-python sharp_check.py prepare   # run the saved network on new areas and cut out pictures
-python sharp_check.py sheets .  # contact sheets for whoever gives the answers
-python sharp_check.py score     # compare check/answers.csv with check/key.csv
+python sharp_check.py prepare check/second 8   # run the saved network on new areas and cut out pictures
+python sharp_check.py sheets check/second .    # contact sheets for whoever gives the answers
+python sharp_check.py score check/second       # compare answers.csv with key.csv
+python sharp_check.py recheck check/first      # count which spots of an older check the saved network still flags
+
+The number after the folder is the random seed. check/first used 7 and the network before it saw open land.
 """
 import csv
 import json
@@ -18,7 +21,7 @@ import shapely
 import torch
 from PIL import Image, ImageDraw
 from rasterio.enums import Resampling
-from rasterio.features import shapes
+from rasterio.features import rasterize, shapes
 from rasterio.transform import from_origin
 from rasterio.vrt import WarpedVRT
 from rasterio.windows import Window
@@ -30,7 +33,6 @@ from overture import fetch
 from run import clean
 from sentinel import download
 
-OUT = Path("check")
 PICTURES = {True: (40, 12), False: (20, 6)}  # marked and unmarked pictures for familiar and unfamiliar areas
 VIEW_M, PIXEL_M = 120, 0.5
 BUCKET = "https://maxar-opendata.s3.amazonaws.com/events/"
@@ -72,9 +74,14 @@ def brighten(img):
     return Image.fromarray((255 * np.clip(img / hi, 0, 1) ** 0.8).astype("uint8"))
 
 
-def choose_spots(area, net, cut, rng):
-    d = load(area)
-    flagged = clean(network.predict(net, d) > cut, d)
+def saved_network(d):
+    net = network.PondNet(len(d["image"]))
+    net.load_state_dict(torch.load(CACHE / "pondnet.pt", weights_only=True))
+    return net.eval()
+
+
+def choose_spots(area, d, cut, rng):
+    flagged = clean(network.predict(saved_network(d), d) > cut, d)
     left, top = d["grid"][0], d["grid"][3]
     spots = [shapely.geometry.shape(g) for g, _ in
              shapes(flagged.astype("uint8"), mask=flagged, transform=from_origin(left, top, 10 / UP, 10 / UP))]
@@ -90,7 +97,7 @@ def choose_spots(area, net, cut, rng):
         if len(tree.query(s, predicate="dwithin", distance=10)) == 0 and inside.contains(s):
             unmarked.append(s)
     share = float(flagged.mean())
-    return d, marked, unmarked, len(spots), share
+    return marked, unmarked, len(spots), share
 
 
 def mapped_water(area, crs):
@@ -100,9 +107,9 @@ def mapped_water(area, crs):
                                              interleaved=False))
 
 
-def prepare():
-    OUT.mkdir(exist_ok=True)
-    rng = np.random.default_rng(7)
+def prepare(folder, seed):
+    folder.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(seed)
     cut = json.loads(Path("results.json").read_text())["cut"]
     rows, info = [], {}
     for area in SHARP_AREAS:
@@ -111,10 +118,8 @@ def prepare():
         if not (CACHE / f"water_{area}.parquet").exists():
             pq.write_table(fetch("base", "water", bbox(area), ["geometry", "sources"]), CACHE / f"water_{area}.parquet")
     for area in SHARP_AREAS:
-        d0 = load(area)
-        net = network.PondNet(len(d0["image"]))
-        net.load_state_dict(torch.load(CACHE / "pondnet.pt", weights_only=True))
-        d, marked, unmarked, total, share = choose_spots(area, net.eval(), cut, rng)
+        d = load(area)
+        marked, unmarked, total, share = choose_spots(area, d, cut, rng)
         lonlat = pyproj.Transformer.from_crs(d["crs"], 4326, always_xy=True).transform
         find = coast_tile if area == "South coast" else mosaic_tile
 
@@ -137,33 +142,33 @@ def prepare():
     key = []
     for n, i in enumerate(rng.permutation(len(rows)), 1):
         area, group, on_map, s, c, lon, lat, img = rows[i]
-        brighten(img).save(OUT / f"{n:03}.jpg", quality=88)
+        brighten(img).save(folder / f"{n:03}.jpg", quality=88)
         outline = [[round((x - c.x + VIEW_M / 2) / PIXEL_M, 1), round((c.y + VIEW_M / 2 - y) / PIXEL_M, 1)]
                    for x, y in s.exterior.coords]
         key.append(dict(picture=n, area=area, marked=group, on_map=int(on_map), m2=round(s.area), lat=round(lat, 6), lon=round(lon, 6),
                         outline=json.dumps(outline)))
-    with open(OUT / "key.csv", "w", newline="") as f:
+    with open(folder / "key.csv", "w", newline="") as f:
         w = csv.DictWriter(f, key[0])
         w.writeheader()
         w.writerows(key)
-    (OUT / "areas.json").write_text(json.dumps(info, indent=1))
+    (folder / "areas.json").write_text(json.dumps(info, indent=1))
 
 
-def sheets(folder, across=4, down=4):
+def sheets(folder, pages, across=4, down=4):
     """Contact sheets for the checker: each picture plain, then with the outline. Groups are not shown."""
-    with open(OUT / "key.csv") as f:
+    with open(folder / "key.csv") as f:
         key = list(csv.DictReader(f))
     size, per = int(VIEW_M / PIXEL_M), across * down
     for start in range(0, len(key), per):
         page = Image.new("RGB", (across * (2 * size + 14), down * (size + 26)), "white")
         for j, k in enumerate(key[start:start + per]):
             x, y = j % across * (2 * size + 14), j // across * (size + 26)
-            img = Image.open(OUT / f"{int(k['picture']):03}.jpg")
+            img = Image.open(folder / f"{int(k['picture']):03}.jpg")
             page.paste(img, (x, y + 22))
             ImageDraw.Draw(img).line([tuple(p) for p in json.loads(k["outline"])], fill=(255, 225, 60), width=2)
             page.paste(img, (x + size + 2, y + 22))
             ImageDraw.Draw(page).text((x + 4, y + 2), k["picture"], fill="black", font_size=17)
-        page.save(Path(folder) / f"sheet_{start // per + 1:02}.png")
+        page.save(Path(pages) / f"sheet_{start // per + 1:02}.png")
 
 
 ANSWERS = ("pond", "open water", "wet land", "not water", "unsure")
@@ -176,10 +181,10 @@ def interval(k, n, z=1.96):
     return [round(100 * (mid - half)), round(100 * (mid + half))]
 
 
-def score():
-    with open(OUT / "key.csv") as f:
+def score(folder):
+    with open(folder / "key.csv") as f:
         key = list(csv.DictReader(f))
-    with open(OUT / "answers.csv") as f:
+    with open(folder / "answers.csv") as f:
         answers = {r["picture"]: r["answer"] for r in csv.DictReader(f)}
     result = {}
     for name, areas in [("familiar", list(FAMILIAR)), ("unfamiliar", [a for a in SHARP_AREAS if a not in FAMILIAR])]:
@@ -195,14 +200,42 @@ def score():
     result["by area, marked"] = {
         a: {w: sum(answers[k["picture"]] == w for k in key if k["marked"] == "1" and k["area"] == a) for w in ANSWERS}
         for a in SHARP_AREAS}
-    (OUT / "score.json").write_text(json.dumps(result, indent=1))
+    (folder / "score.json").write_text(json.dumps(result, indent=1))
+    print(json.dumps(result, indent=1))
+
+
+def recheck(folder):
+    """A spot is still flagged when the saved network flags at least half of its outline."""
+    cut = json.loads(Path("results.json").read_text())["cut"]
+    with open(folder / "key.csv") as f:
+        key = [k for k in csv.DictReader(f) if k["marked"] == "1"]
+    with open(folder / "answers.csv") as f:
+        answers = {r["picture"]: r["answer"] for r in csv.DictReader(f)}
+    result = {a: dict(spots=0, still_flagged=0) for a in ANSWERS}
+    for area in SHARP_AREAS:
+        d = load(area)
+        flagged = clean(network.predict(saved_network(d), d) > cut, d)
+        to_metres = pyproj.Transformer.from_crs(4326, d["crs"], always_xy=True).transform
+        grid = from_origin(d["grid"][0], d["grid"][3], 10 / UP, 10 / UP)
+        for k in (k for k in key if k["area"] == area):
+            x, y = to_metres(float(k["lon"]), float(k["lat"]))
+            spot = shapely.Polygon([(x - VIEW_M / 2 + u * PIXEL_M, y + VIEW_M / 2 - v * PIXEL_M)
+                                    for u, v in json.loads(k["outline"])])
+            inside = rasterize([spot], out_shape=flagged.shape, transform=grid) > 0
+            count = result[answers[k["picture"]]]
+            count["spots"] += 1
+            count["still_flagged"] += int(flagged[inside].mean() >= 0.5)
+    (folder / "recheck.json").write_text(json.dumps(result, indent=1))
     print(json.dumps(result, indent=1))
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "prepare":
-        prepare()
-    elif sys.argv[1] == "sheets":
-        sheets(sys.argv[2])
-    elif sys.argv[1] == "score":
-        score()
+    command, folder = sys.argv[1], Path(sys.argv[2])
+    if command == "prepare":
+        prepare(folder, int(sys.argv[3]))
+    elif command == "sheets":
+        sheets(folder, sys.argv[3])
+    elif command == "score":
+        score(folder)
+    elif command == "recheck":
+        recheck(folder)

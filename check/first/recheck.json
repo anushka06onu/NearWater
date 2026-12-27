@@ -1,0 +1,22 @@
+{
+ "pond": {
+  "spots": 41,
+  "still_flagged": 38
+ },
+ "open water": {
+  "spots": 16,
+  "still_flagged": 3
+ },
+ "wet land": {
+  "spots": 53,
+  "still_flagged": 9
+ },
+ "not water": {
+  "spots": 58,
+  "still_flagged": 26
+ },
+ "unsure": {
+  "spots": 12,
+  "still_flagged": 10
+ }
+}

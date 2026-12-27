@@ -1,0 +1,37 @@
+{
+ "Meghna A": {
+  "spots": 1406,
+  "flagged": 0.1283,
+  "mapped_ponds": 979
+ },
+ "Meghna B": {
+  "spots": 290,
+  "flagged": 0.085,
+  "mapped_ponds": 7
+ },
+ "Meghna C": {
+  "spots": 187,
+  "flagged": 0.252,
+  "mapped_ponds": 2
+ },
+ "Central": {
+  "spots": 600,
+  "flagged": 0.102,
+  "mapped_ponds": 32
+ },
+ "Northeast A": {
+  "spots": 330,
+  "flagged": 0.0641,
+  "mapped_ponds": 15
+ },
+ "Northeast B": {
+  "spots": 719,
+  "flagged": 0.0612,
+  "mapped_ponds": 2
+ },
+ "South coast": {
+  "spots": 244,
+  "flagged": 0.0518,
+  "mapped_ponds": 0
+ }
+}
