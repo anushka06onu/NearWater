@@ -35,6 +35,11 @@ EXTRA = {
     "East A": (90.90, 23.40),
     "East B": (91.25, 23.25),
     "North A": (90.30, 24.70),
+    # Large, shallow shrimp and fish ponds, which look much like salt fields.
+    "Shrimp A": (89.20, 22.25),
+    "Shrimp B": (89.25, 22.45),
+    "Shrimp C": (89.45, 22.80),
+    "Shrimp D": (89.70, 22.80),
 }
 # Extra areas kept back from training to choose the cut-off.
 CHECK = ["Koyra", "Cumilla", "Southwest F", "Southeast B"]

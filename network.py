@@ -32,7 +32,8 @@ class PondNet(nn.Module):
 
 
 def batch(areas, land, rng, n=16, size=64):
-    """Random crops, flipped and turned. Image dates are shuffled so their order does not matter.
+    """Random crops, flipped and turned. Image dates stay in order, because salt fields and shrimp ponds
+    fill and dry at different times of the season.
     One crop in four comes from the marsh, salt and crop areas."""
     xs, ys, ws = [], [], []
     for i in range(n):
@@ -41,7 +42,6 @@ def batch(areas, land, rng, n=16, size=64):
         r, c = (rng.integers(0, s - size) for s in d["image"].shape[1:])
         s, f = np.s_[:, r:r + size, c:c + size], np.s_[r * UP:(r + size) * UP, c * UP:(c + size) * UP]
         x = d["image"][s]
-        x = x.reshape(4, -1, size, size)[rng.permutation(4)].reshape(x.shape)
         x = x * rng.normal(1, 0.05, (len(x), 1, 1)) + rng.normal(0, 0.1, (len(x), 1, 1))
         y, w = d["fine_share"][f], d["fine_weight"][f]
         k, flip = rng.integers(4), rng.integers(2)

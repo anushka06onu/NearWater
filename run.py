@@ -113,6 +113,7 @@ if __name__ == "__main__":
     ap.add_argument("--download", action="store_true", help="fetch the public data first")
     ap.add_argument("--reuse", action="store_true", help="test the saved network without training again")
     ap.add_argument("--steps", type=int, default=1400)
+    ap.add_argument("--seed", type=int, default=0, help="random start for training")
     args = ap.parse_args()
     if args.download:
         get_data()
@@ -123,7 +124,7 @@ if __name__ == "__main__":
         net.eval()
     else:
         net = network.train([data[a] for a in EXTRA if a not in CHECK],
-                            [data[a] for a in LAND if a not in LAND_CHECK], args.steps)
+                            [data[a] for a in LAND if a not in LAND_CHECK], args.steps, args.seed)
         torch.save(net.state_dict(), CACHE / "pondnet.pt")
     cut = choose_cut({a: network.predict(net, data[a]) for a in CHECK}, data)
     results = [evaluate(a, network.predict(net, data[a]), data[a], cut) for a in AREAS]
