@@ -13,7 +13,7 @@ from sklearn.metrics import average_precision_score
 
 import network
 from baselines import fit_trees
-from config import CACHE, FRESH, bbox
+from config import CACHE, FRESH, MODEL, bbox
 from features import UP, load
 from overture import fetch
 from run import clean, scores, usable
@@ -46,7 +46,7 @@ def main():
     for area in FRESH:
         d = load(area)
         net = network.PondNet(len(d["image"]))
-        net.load_state_dict(torch.load(CACHE / "pondnet.pt", weights_only=True))
+        net.load_state_dict(torch.load(MODEL, weights_only=True))
         maps = dict(network=network.predict(net.eval(), d), trees=trees(d), ndwi=network.enlarge(d["ndwi"]))
         seen = np.kron(~d["no_image"], np.ones((UP, UP), bool))
         flagged = clean(maps["network"] > cut, d)

@@ -2,6 +2,7 @@
 from pathlib import Path
 
 CACHE = Path("cache")
+MODEL = Path("model/pondnet.pt")  # the trained network
 OVERTURE_RELEASE = "2026-12-16.0"
 BANDS = ["B02", "B03", "B04", "B08", "B11", "B12"]  # blue, green, red, near infrared, two shortwave infrared
 SIZE_DEG = 0.05  # each area is about 5 km x 5 km

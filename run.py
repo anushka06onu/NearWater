@@ -9,7 +9,7 @@ from scipy.ndimage import label
 from sklearn.metrics import average_precision_score
 
 import network
-from config import ALL_AREAS, AREAS, CACHE, CHECK, EXTRA, LAND, LAND_CHECK, bbox
+from config import ALL_AREAS, AREAS, CACHE, CHECK, EXTRA, LAND, LAND_CHECK, MODEL, bbox
 from features import FINE, UP, load
 from landcover import download_cover
 from overture import fetch
@@ -120,12 +120,12 @@ if __name__ == "__main__":
     data = {a: load(a) for a in ALL_AREAS}
     if args.reuse:
         net = network.PondNet(len(data["Pekua"]["image"]))
-        net.load_state_dict(torch.load(CACHE / "pondnet.pt", weights_only=True))
+        net.load_state_dict(torch.load(MODEL, weights_only=True))
         net.eval()
     else:
         net = network.train([data[a] for a in EXTRA if a not in CHECK],
                             [data[a] for a in LAND if a not in LAND_CHECK], args.steps, args.seed)
-        torch.save(net.state_dict(), CACHE / "pondnet.pt")
+        torch.save(net.state_dict(), MODEL)
     cut = choose_cut({a: network.predict(net, data[a]) for a in CHECK}, data)
     results = [evaluate(a, network.predict(net, data[a]), data[a], cut) for a in AREAS]
     alarms = false_alarms(net, cut, data)
