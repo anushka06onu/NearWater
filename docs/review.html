@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Label the pictures | NearWater</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.review { padding: clamp(28px, 4vw, 52px) var(--gutter); }
+.review h1 { font-size: clamp(32px, 3.6vw, 52px); }
+.review .intro { max-width: 46em; display: grid; gap: 10px; }
+.review .views { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 980px; margin: 24px 0 18px; }
+.review canvas { width: 100%; aspect-ratio: 1; background: var(--line); }
+.answers { display: flex; flex-wrap: wrap; gap: 8px; }
+.answers button { padding: 11px 16px 9px; border: 1px solid var(--pond); border-radius: 4px; background: #fff; cursor: pointer; }
+.answers button:hover { background: var(--mist); }
+.answers [aria-pressed=true] { background: var(--pond); color: #fff; }
+.answers kbd { font: inherit; color: var(--soft); margin-right: 6px; } .answers [aria-pressed=true] kbd { color: #fff; }
+.row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 20px; }
+progress { width: min(320px, 100%); accent-color: var(--water); }
+.review dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 30px 0 0; max-width: 46em; }
+.review dt { font-weight: 640; } .review dd { margin: 0; }
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="index.html">NearWater</a></header>
+<main class="review">
+  <div class="intro">
+    <h1>What is inside the yellow line?</h1>
+    <p>Each picture is 120 m wide. The same picture is shown without and with the line. Choose the answer that fits at least half of the outlined place. The line can be about 10 m off.</p>
+  </div>
+  <div class="views"><canvas id="plain" role="img" aria-label="Picture without the line"></canvas><canvas id="marked" role="img" aria-label="Picture with the yellow line"></canvas></div>
+  <div class="answers" id="answers" role="group" aria-label="Answer"></div>
+  <div class="row2">
+    <button class="plain" id="back">Previous</button><button class="plain" id="next">Next</button>
+    <progress id="bar" value="0"></progress><span id="count" aria-live="polite"></span>
+  </div>
+  <div class="row2"><button class="plain" id="save">Download my answers (CSV)</button><span class="small">Your answers are kept in this browser, so you can stop and come back.</span></div>
+  <dl>
+    <dt>Pond</dt><dd>An enclosed body of water, also when plants cover part of it.</dd>
+    <dt>Open water</dt><dd>A river, canal, lake or other water that continues past the picture.</dd>
+    <dt>Wet land</dt><dd>Marsh, a flooded field, a salt field, or water covered by plants.</dd>
+    <dt>Not water</dt><dd>Anything else, such as dry fields, trees and houses.</dd>
+    <dt>Unsure</dt><dd>The picture does not settle it.</dd>
+  </dl>
+</main>
+<script src="data/review.js"></script>
+<script>
+const $ = id => document.getElementById(id), KEY = "nearwater-review-third";
+const CHOICES = ["pond", "open water", "wet land", "not water", "unsure"], names = Object.keys(PICTURES);
+/* The pictures are in the repository, outside the website folder. */
+const FOLDER = location.protocol === "file:" ? "../check/third/" : "https://raw.githubusercontent.com/anushka06onu/NearWater/main/check/third/";
+let answers = {}, at = 0;
+try { answers = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { }
+at = Math.max(0, names.findIndex(n => !answers[n]));
+
+const picture = n => FOLDER + n.padStart(3, "0") + ".jpg";
+
+function show() {
+  const name = names[at], image = new Image();
+  image.onload = () => {
+    if (name !== names[at]) return;
+    for (const id of ["plain", "marked"]) {
+      const c = $(id), ctx = c.getContext("2d"), k = 480 / image.width;
+      c.width = c.height = 480;
+      ctx.drawImage(image, 0, 0, 480, 480);
+      if (id === "plain") continue;
+      ctx.strokeStyle = "#ffe13c"; ctx.lineWidth = 3; ctx.beginPath();
+      PICTURES[name].forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](x * k, y * k));
+      ctx.stroke();
+    }
+  };
+  image.onerror = () => { $("count").textContent = `Picture ${name} did not load. Check your connection, then press Next and Previous.`; };
+  image.src = picture(name);
+  if (names[at + 1]) new Image().src = picture(names[at + 1]);
+  [...$("answers").children].forEach((b, i) => b.setAttribute("aria-pressed", answers[name] === CHOICES[i]));
+  const done = names.filter(n => answers[n]).length;
+  $("bar").max = names.length; $("bar").value = done;
+  $("count").textContent = `Picture ${at + 1} of ${names.length}. ${done} answered.`;
+  $("back").disabled = at === 0; $("next").disabled = at === names.length - 1;
+}
+function answer(i) {
+  answers[names[at]] = CHOICES[i];
+  try { localStorage.setItem(KEY, JSON.stringify(answers)); } catch { }
+  move(1);
+}
+function move(step) { at = Math.min(Math.max(at + step, 0), names.length - 1); show(); }
+CHOICES.forEach((c, i) => {
+  const b = document.createElement("button");
+  b.innerHTML = `<kbd>${i + 1}</kbd>${c[0].toUpperCase() + c.slice(1)}`;
+  b.onclick = () => answer(i);
+  $("answers").append(b);
+});
+$("back").onclick = () => move(-1);
+$("next").onclick = () => move(1);
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key >= "1" && e.key <= "5") answer(e.key - 1);
+  if (e.key === "ArrowLeft") move(-1);
+  if (e.key === "ArrowRight") move(1);
+});
+$("save").onclick = () => {
+  const text = "picture,answer\n" + names.filter(n => answers[n]).map(n => `${n},${answers[n]}\n`).join("");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = "answers_person.csv";
+  a.click();
+};
+show();
+</script>
+</body>
+</html>
