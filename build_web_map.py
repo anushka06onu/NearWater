@@ -93,5 +93,7 @@ if __name__ == "__main__":
     with open("results.json") as f:
         results = json.load(f)["areas"]
     areas = [build(r["area"], r) for r in results]
+    with open("check/score.json") as f:
+        check = json.load(f)
     with open("docs/data/summary.js", "w") as f:
-        f.write(f"const SUMMARY = {json.dumps(dict(areas=areas, results=results), separators=(',', ':'))};\n")
+        f.write(f"const SUMMARY = {json.dumps(dict(areas=areas, results=results, check=check), separators=(',', ':'))};\n")

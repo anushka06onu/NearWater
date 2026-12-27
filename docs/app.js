@@ -304,13 +304,18 @@ function showResults() {
   const found = all("model", "found") / all("model", "ponds"), simple = all("simple", "found") / all("simple", "ponds");
   const right = results.map(r => r.model.spots_right).sort((a, b) => a - b);
   $("headline").textContent = `Across the five test areas, NearWater found ${percent(found)} of ${number(all("model", "ponds"))} mapped ponds. A standard water index found ${percent(simple)}. Depending on the area, ${percent(right[0])} to ${percent(right.at(-1))} of the places NearWater marked were water on the open map.`;
+  const near = SUMMARY.check["familiar, marked"], far = SUMMARY.check["unfamiliar, marked"];
+  $("by-check").innerHTML = [["Pond", "pond"], ["River, canal or lake", "open water"], ["Marsh, wet or salt field", "wet land"], ["Not water", "not water"], ["Unsure", "unsure"]]
+    .map(([name, key]) => `<div class="row"><span>${name}</span>` + [near, far].map((c, i) =>
+      `<div class="bar${i ? " them" : ""}" style="--v:${c[key] / c.pictures}"><i></i>${percent(c[key] / c.pictures)}</div>`).join("") + "</div>").join("");
+  $("check-text").textContent = `${near.pictures + far.pictures} marked spots in seven new areas were compared with images about 30 times finer. On land like the training areas, ${near.pond_percent}% were ponds, and ${near.ponds_not_on_map} of those ${near.pond} ponds are missing from the open map. On unfamiliar land only ${far.pond_percent}% were ponds, so NearWater should not be used there.`;
   const worst = results.reduce((a, b) => a.model.pond_f1 < b.model.pond_f1 ? a : b);
   $("limits").innerHTML = [
     `Small ponds are the hardest. NearWater found ${percent(count[0].model)} of ponds under 300 m², which cover three satellite pixels or fewer.`,
     `Results change from place to place. ${worst.area} had the most false alarms and missed ponds.`,
     ...results.filter(r => r.ap_model < r.ap_simple).map(r => `In ${r.area}, the standard water index still separates water from land better than NearWater does.`),
     "The open map misses some real ponds. A place marked by the model but not on the map may be a new pond or a mistake.",
-    "The test areas were chosen because their maps are more complete, so results may be worse elsewhere.",
+    "NearWater should only be used on land like its training areas. In marshes and salt fields most marked spots are wrong.",
     "Nobody has checked these ponds on the ground."
   ].map(t => `<li>${t}</li>`).join("");
 }

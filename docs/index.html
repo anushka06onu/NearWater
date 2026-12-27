@@ -127,6 +127,18 @@
   </div>
   <p class="legend"><span><i class="swatch us"></i>NearWater</span><span><i class="swatch them"></i>Standard water index (NDWI), allowed to flag the same amount of ground</span></p>
   <p class="small">A pond counts as found when the model marks at least half of it.</p>
+  <div class="check">
+    <div>
+      <h3>Checked against sharper images</h3>
+      <p id="check-text"></p>
+      <p class="small">An AI vision model labelled the pictures without knowing which spots were marked. No person has reviewed the labels yet, and nobody visited the places. <a href="https://github.com/anushka06onu/NearWater/tree/main/check">See the pictures and labels</a></p>
+    </div>
+    <figure>
+      <h4>What the sharper images show at the marked spots</h4>
+      <div id="by-check" class="bars"></div>
+      <p class="legend"><span><i class="swatch us"></i>Land like the training areas</span><span><i class="swatch them"></i>Unfamiliar land: northern marshes and salt fields</span></p>
+    </figure>
+  </div>
   <h3>What to keep in mind</h3>
   <ul class="limits" id="limits"></ul>
 </section>
