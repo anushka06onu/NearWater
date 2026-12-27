@@ -4,6 +4,7 @@ python sharp_check.py prepare check/second 8   # run the saved network on new ar
 python sharp_check.py sheets check/second .    # contact sheets for whoever gives the answers
 python sharp_check.py score check/second       # compare answers.csv with key.csv
 python sharp_check.py recheck check/first      # count which spots of an older check the saved network still flags
+python sharp_check.py agree check/third my.csv # compare a person's labels, saved from docs/review.html
 
 The number after the folder is the random seed. check/first used 7 and the network before it saw open land.
 """
@@ -27,7 +28,7 @@ from rasterio.vrt import WarpedVRT
 from rasterio.windows import Window
 
 import network
-from config import CACHE, FAMILIAR, SHARP_AREAS, bbox
+from config import CACHE, FAMILIAR, MODEL, SHARP_AREAS, bbox
 from features import UP, load
 from overture import fetch
 from run import clean
@@ -76,7 +77,7 @@ def brighten(img):
 
 def saved_network(d):
     net = network.PondNet(len(d["image"]))
-    net.load_state_dict(torch.load(CACHE / "pondnet.pt", weights_only=True))
+    net.load_state_dict(torch.load(MODEL, weights_only=True))
     return net.eval()
 
 
@@ -204,6 +205,29 @@ def score(folder):
     print(json.dumps(result, indent=1))
 
 
+def agree(folder, reviewed):
+    """Compare a person's labels with the first labels, and work out the pond shares again from the person's labels."""
+    def read(path):
+        with open(path) as f:
+            return {r["picture"]: r["answer"] for r in csv.DictReader(f)}
+
+    first, person = read(folder / "answers.csv"), read(reviewed)
+    both = [n for n in first if person.get(n) in ANSWERS]
+    a, b = np.array([first[n] == "pond" for n in both]), np.array([person[n] == "pond" for n in both])
+    chance = a.mean() * b.mean() + (1 - a.mean()) * (1 - b.mean())
+    result = dict(pictures=len(both), same_label=round(float(np.mean([first[n] == person[n] for n in both])), 3),
+                  same_pond_or_not=round(float((a == b).mean()), 3),
+                  kappa_pond=round(float(((a == b).mean() - chance) / max(1 - chance, 1e-9)), 3))
+    with open(folder / "key.csv") as f:
+        key = [k for k in csv.DictReader(f) if k["marked"] == "1" and k["picture"] in set(both)]
+    for name, group in (("familiar", True), ("unfamiliar", False)):
+        ponds = [person[k["picture"]] == "pond" for k in key if (k["area"] in FAMILIAR) == group]
+        if ponds:
+            result[f"{name}, marked"] = dict(pictures=len(ponds), pond=sum(ponds), pond_interval=interval(sum(ponds), len(ponds)))
+    (folder / "agreement.json").write_text(json.dumps(result, indent=1))
+    print(json.dumps(result, indent=1))
+
+
 def recheck(folder):
     """A spot is still flagged when the saved network flags at least half of its outline."""
     cut = json.loads(Path("results.json").read_text())["cut"]
@@ -239,3 +263,5 @@ if __name__ == "__main__":
         score(folder)
     elif command == "recheck":
         recheck(folder)
+    elif command == "agree":
+        agree(folder, sys.argv[3])
