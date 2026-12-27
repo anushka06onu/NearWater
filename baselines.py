@@ -38,15 +38,17 @@ def sample(area, rng):
     return inputs(d)[chosen], water.ravel()[chosen]
 
 
-def main():
+def fit_trees():
+    """Train the trees and return a function that gives the chance of water on the 5 m grid."""
     rng = np.random.default_rng(0)
     parts = [sample(a, rng) for a in EXTRA | LAND if a not in CHECK + LAND_CHECK]
     x, y = np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
     trees = HistGradientBoostingClassifier(max_iter=300, learning_rate=0.08, random_state=0).fit(x, y)
+    return lambda d: network.enlarge(trees.predict_proba(inputs(d))[:, 1].reshape(d["share"].shape))
 
-    def predict(d):
-        return network.enlarge(trees.predict_proba(inputs(d))[:, 1].reshape(d["share"].shape))
 
+def main():
+    predict = fit_trees()
     check = {a: load(a) for a in CHECK}
     cut = choose_cut({a: predict(d) for a, d in check.items()}, check)
     result = dict(trees_cut=cut, areas=[])

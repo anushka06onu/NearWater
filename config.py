@@ -80,7 +80,23 @@ UNFAMILIAR = {
 }
 SHARP_AREAS = FAMILIAR | UNFAMILIAR
 
+# A final test on ten places never used before. The network, its cut-off and this list were fixed before any result.
+# Rule: every 0.05 degree window with at least 300 mapped ponds, away from all areas above, in random order (seed 2026),
+# at least 0.3 degrees apart, keeping the first ten that fit in one satellite tile.
+FRESH = {
+    "Fresh 1": (91.95, 25.00),
+    "Fresh 2": (89.70, 22.65),
+    "Fresh 3": (91.10, 22.20),
+    "Fresh 4": (90.95, 24.70),
+    "Fresh 5": (91.55, 25.15),
+    "Fresh 6": (89.10, 22.30),
+    "Fresh 7": (90.80, 23.05),
+    "Fresh 8": (91.00, 23.75),
+    "Fresh 9": (90.70, 25.10),
+    "Fresh 10": (91.75, 22.30),
+}
+
 
 def bbox(area):
-    x, y = (ALL_AREAS | SHARP_AREAS)[area]
+    x, y = (ALL_AREAS | SHARP_AREAS | FRESH)[area]
     return x, y, x + SIZE_DEG, y + SIZE_DEG
