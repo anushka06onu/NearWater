@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use this work, please cite it as below.
+title: "NearWater: finding small ponds near homes in Bangladesh from free satellite images"
+type: software
+authors:
+  - family-names: Anushka
+    given-names: Fateha Hossain
+date-released: 2026-12-27
+url: https://github.com/anushka06onu/NearWater
+license: MIT
